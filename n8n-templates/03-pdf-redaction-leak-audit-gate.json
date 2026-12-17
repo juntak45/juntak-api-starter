@@ -1,0 +1,368 @@
+{
+  "name": "Audit PDFs for Fake Redaction Leaks and Auto-Burn-In PII Before Sharing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Automated PDF Fake-Redaction Leak Audit & Auto-Burn-In Gate\n\nMany PDFs look redacted because black boxes were drawn over sensitive text, while the underlying SSNs, names, or account numbers remain copyable.\n\n### 2-Minute Setup\n1. Get a free API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n:\n   - **Name:** `X-API-Key`\n   - **Value:** your `jtk_live_...` key\n3. Select that credential in both **Juntak Redaction Audit API** and **Juntak Permanent Burn-In API** nodes.\n4. POST a PDF as binary field `file` to the Webhook URL (or swap the Webhook for Google Drive, Gmail, or Slack).\n\n### What Happens\n- **Clean PDF (`risk_level = safe`):** returns a JSON compliance pass receipt.\n- **Leak Detected:** automatically runs permanent pixel-level burn-in redaction (`gdpr_en` preset by default) and returns a compliance alert summary with SHA-256 verification metadata.",
+        "height": 340,
+        "width": 520,
+        "color": 4
+      },
+      "id": "note-overview-1",
+      "name": "Setup & Architecture Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Branching Logic\n- **True (Leak Found):** Restores original binary, runs permanent burn-in redaction via `/api/v1/redact?mode=apply`, builds a compliance alert payload (connect Slack/Email here), and responds with the receipt.\n- **False (Safe):** Returns a clean compliance pass JSON receipt.",
+        "height": 180,
+        "width": 380,
+        "color": 5
+      },
+      "id": "note-branch-1",
+      "name": "Compliance Routing Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "juntak-redaction-gate",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-audit-1",
+      "name": "Receive Outgoing PDF",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/redact/audit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            },
+            {
+              "name": "preset",
+              "value": "gdpr_en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "http-audit-1",
+      "name": "Juntak Redaction Audit API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        280
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-risk",
+              "leftValue": "={{ $json.risk_level }}",
+              "rightValue": "safe",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "cond-fake-boxes",
+              "leftValue": "={{ Number($json.fake_redaction_count || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "cond-exposed-pii",
+              "leftValue": "={{ Number($json.exposed_text_pii_total || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "if-leak-1",
+      "name": "Leak or PII Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const audit = $input.first().json || {};\nconst incoming = $('Receive Outgoing PDF').first();\nreturn [{\n  json: {\n    audit,\n    preset: audit.preset || 'gdpr_en'\n  },\n  binary: incoming.binary || {}\n}];"
+      },
+      "id": "code-attach-binary-1",
+      "name": "Attach Original PDF for Burn-In",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/redact?mode=apply&download=1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            },
+            {
+              "name": "preset",
+              "value": "={{ $json.preset || 'gdpr_en' }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "file",
+              "outputPropertyName": "redacted_pdf"
+            }
+          },
+          "timeout": 55000
+        }
+      },
+      "id": "http-burnin-1",
+      "name": "Juntak Permanent Burn-In API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst headers = item.json.headers || {};\nconst audit = $('Attach Original PDF for Burn-In').first().json.audit || {};\nreturn [{\n  json: {\n    gate_status: 'BLOCKED_AND_REMEDIATED',\n    filename: audit.filename || 'document.pdf',\n    risk_level: audit.risk_level || 'high',\n    fake_redaction_count: audit.fake_redaction_count || 0,\n    fake_redaction_pages: audit.fake_redaction_pages || [],\n    exposed_text_pii_total: audit.exposed_text_pii_total || 0,\n    metadata_leaks: audit.metadata_leaks || [],\n    redacted_pdf_ready: Boolean(item.binary && item.binary.redacted_pdf),\n    source_sha256: headers['x-source-sha256'] || null,\n    output_sha256: headers['x-output-sha256'] || headers['x-redaction-sha256'] || null,\n    alert_message: `[Compliance Gate] ${audit.filename || 'PDF'} had ${audit.fake_redaction_count || 0} fake redaction box(es) and ${audit.exposed_text_pii_total || 0} exposed PII item(s). Permanent pixel burn-in completed.`\n  },\n  binary: item.binary || {}\n}];"
+      },
+      "id": "code-alert-1",
+      "name": "Build Compliance Alert & Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-remediated-1",
+      "name": "Respond Remediated Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1720,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const audit = $input.first().json || {};\nreturn [{\n  json: {\n    gate_status: 'PASS',\n    filename: audit.filename || 'document.pdf',\n    risk_level: audit.risk_level || 'safe',\n    fake_redaction_count: 0,\n    exposed_text_pii_total: 0,\n    metadata_leaks: [],\n    zero_retention: true,\n    elapsed_ms: audit.elapsed_ms || null,\n    summary: `[Compliance Gate] ${audit.filename || 'PDF'} passed redaction audit with no hidden text or metadata leaks.`\n  }\n}];"
+      },
+      "id": "code-pass-1",
+      "name": "Build Clean Pass Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-pass-1",
+      "name": "Respond Clean Pass",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { gate_status: 'ERROR', detail: $json.message || $json.error || 'Audit API request failed. Verify your X-API-Key credential and ensure the input is a valid PDF under 4 MB.' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "respond-error-1",
+      "name": "Respond Audit Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "Receive Outgoing PDF": {
+      "main": [
+        [
+          {
+            "node": "Juntak Redaction Audit API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Redaction Audit API": {
+      "main": [
+        [
+          {
+            "node": "Leak or PII Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Audit Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leak or PII Detected?": {
+      "main": [
+        [
+          {
+            "node": "Attach Original PDF for Burn-In",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Clean Pass Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Original PDF for Burn-In": {
+      "main": [
+        [
+          {
+            "node": "Juntak Permanent Burn-In API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Permanent Burn-In API": {
+      "main": [
+        [
+          {
+            "node": "Build Compliance Alert & Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Compliance Alert & Receipt": {
+      "main": [
+        [
+          {
+            "node": "Respond Remediated Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Clean Pass Receipt": {
+      "main": [
+        [
+          {
+            "node": "Respond Clean Pass",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
