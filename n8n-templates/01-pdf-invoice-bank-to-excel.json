@@ -1,0 +1,126 @@
+{
+  "name": "Juntak Labs: PDF Bank Statement or Invoice to Excel (.xlsx)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## PDF Bank Statement / Invoice to Verified Excel (.xlsx)\n\n1. Get a free API key (200 req/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Replace `YOUR_JUNTAK_API_KEY` in the **Juntak Tables API** node header.\n3. POST any PDF, HWPX, DOCX, or scanned image as binary field `file` to the Webhook URL.\n4. Output: clean multi-sheet `.xlsx` workbook (switch query `output=json` to receive structured JSON rows for Google Sheets or Airtable).",
+        "height": 230,
+        "width": 460
+      },
+      "id": "note-setup-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "juntak-pdf-to-excel",
+        "responseMode": "lastNode",
+        "options": {
+          "binaryPropertyName": "file"
+        }
+      },
+      "id": "webhook-in-1",
+      "name": "Upload PDF Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/tables?output=xlsx&lang=en",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.JUNTAK_API_KEY || 'YOUR_JUNTAK_API_KEY' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "excel_file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "http-tables-1",
+      "name": "Juntak Tables API (.xlsx)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ '/tmp/extracted_' + $now.toMillis() + '.xlsx' }}",
+        "dataPropertyName": "excel_file"
+      },
+      "id": "write-xlsx-1",
+      "name": "Save Excel Workbook",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        800,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Upload PDF Webhook": {
+      "main": [
+        [
+          {
+            "node": "Juntak Tables API (.xlsx)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Tables API (.xlsx)": {
+      "main": [
+        [
+          {
+            "node": "Save Excel Workbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

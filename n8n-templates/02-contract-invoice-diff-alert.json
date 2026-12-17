@@ -1,0 +1,121 @@
+{
+  "name": "Juntak Labs: Compare Two PDF Contracts or Invoices and Alert on Changes",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Automated Contract / Invoice Revision Diff\n\n1. Get a free API key (200 req/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Set `JUNTAK_API_KEY` env var (or replace `YOUR_JUNTAK_API_KEY` in the HTTP node).\n3. POST `old_file` and `new_file` (PDF, DOCX, or HWPX) to the Webhook URL.\n4. When numeric or clause changes are detected, format a concise summary ready for Slack, Teams, or email.",
+        "height": 220,
+        "width": 470
+      },
+      "id": "note-diff-1",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "juntak-compare-pdfs",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-diff-1",
+      "name": "Receive Two Revisions",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/diff",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.JUNTAK_API_KEY || 'YOUR_JUNTAK_API_KEY' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "old_file",
+              "inputDataFieldName": "old_file"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "new_file",
+              "inputDataFieldName": "new_file"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "http-diff-1",
+      "name": "Juntak Compare API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        490,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json || {};\nconst summary = data.summary || {};\nconst changes = Array.isArray(data.changes) ? data.changes : (Array.isArray(data.diffs) ? data.diffs : []);\nconst total = summary.total_changes ?? changes.length;\nreturn [{\n  json: {\n    has_changes: total > 0,\n    total_changes: total,\n    old_name: data.old_name || 'old_file',\n    new_name: data.new_name || 'new_file',\n    elapsed_ms: data.elapsed_ms || null,\n    top_changes: changes.slice(0, 5),\n    alert_text: `[Juntak Compare] ${total} change(s) found between ${data.old_name || 'v1'} and ${data.new_name || 'v2'}.`\n  }\n}];"
+      },
+      "id": "code-format-1",
+      "name": "Summarize Diff Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Receive Two Revisions": {
+      "main": [
+        [
+          {
+            "node": "Juntak Compare API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Compare API": {
+      "main": [
+        [
+          {
+            "node": "Summarize Diff Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
