@@ -79,6 +79,10 @@ curl -X POST https://juntaklabs.com/api/v1/keys \
 - **OpenAPI 3.1 Spec:** https://juntaklabs.com/openapi.json
 - **LLM Discovery (`llms.txt`):** https://juntaklabs.com/llms.txt
 
+## Glama MCP Directory & Online Inspector
+
+Browse this server on [Glama MCP Servers](https://glama.ai/mcp/servers/juntak45/juntak-api-starter) to review its exposed tools and quality score, or test it online with [Glama MCP Inspector](https://glama.ai/mcp/inspector) before installing locally.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
