@@ -22,14 +22,14 @@ Requires **Node.js 18+** (`npm install` not needed) or runs directly via the inc
 - `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, tables, and cell coordinates
 - `juntak_get_usage` (`GET /api/v1/usage`): Check monthly free or paid quota
 
-Add to Claude Desktop, Cursor, or Windsurf:
+Add to Claude Desktop, Cursor, or Windsurf in one line via npm (`npx -y juntak-mcp`):
 
 ```json
 {
   "mcpServers": {
     "juntak-labs": {
-      "command": "node",
-      "args": ["/path/to/juntak-api-starter/mcp-server/server.js"],
+      "command": "npx",
+      "args": ["-y", "juntak-mcp"],
       "env": {
         "JUNTAK_API_KEY": "jtk_live_your_key_here"
       }

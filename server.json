@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.juntak45/juntak-mcp",
+  "title": "Juntak Labs Document AI",
+  "description": "PDF/contract diff, fake redaction audit, PII burn-in redaction, and table-to-Excel MCP server.",
+  "websiteUrl": "https://juntaklabs.com/en/developers",
+  "repository": {
+    "url": "https://github.com/juntak45/juntak-api-starter",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "juntak-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "JUNTAK_API_KEY",
+          "description": "Free Juntak Labs API key (200 req/mo at https://juntaklabs.com/en/developers#api-key)",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

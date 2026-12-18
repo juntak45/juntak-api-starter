@@ -1,12 +1,20 @@
 {
-  "name": "juntak-mcp-server",
+  "name": "juntak-mcp",
   "version": "1.0.0",
-  "description": "MCP server for Juntak Labs Document Intelligence API (DP-Bench #1 PDF/HWPX parse, table-to-Excel, revision diff, permanent PII redaction, and leak audit).",
+  "mcpName": "io.github.juntak45/juntak-mcp",
+  "description": "Zero-dependency MCP server for PDF and contract revision diff, fake redaction hidden-text leak audit, permanent PII burn-in redaction, and DP-Bench #1 PDF/HWPX table-to-Excel extraction.",
   "type": "module",
   "license": "MIT",
+  "author": "Juntak Labs <founder@juntaklabs.com>",
   "bin": {
-    "juntak-mcp-server": "./server.js"
+    "juntak-mcp": "server.js",
+    "juntak-mcp-server": "server.js"
   },
+  "files": [
+    "server.js",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=18.0.0"
   },
@@ -17,12 +25,26 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "mcp-server",
+    "claude-desktop",
+    "cursor",
+    "pdf-diff",
+    "contract-diff",
+    "pdf-redaction",
+    "pii-redaction",
     "pdf-parser",
     "document-ai",
     "table-to-excel",
-    "pdf-diff",
-    "pii-redaction",
-    "hwpx"
+    "hwpx",
+    "ocr"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juntak45/juntak-api-starter.git",
+    "directory": "mcp-server"
+  },
+  "bugs": {
+    "url": "https://github.com/juntak45/juntak-api-starter/issues"
+  },
   "homepage": "https://juntaklabs.com/en/developers"
 }

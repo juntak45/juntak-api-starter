@@ -1,6 +1,26 @@
-# Juntak Labs Document Diff, Redaction Audit & Parse MCP Server (`juntak-mcp-server`)
+# Juntak Labs Document Diff, Redaction Audit & Parse MCP Server (`juntak-mcp`)
+
+[![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/score.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
 
 Zero-dependency Model Context Protocol (MCP) server connecting Claude Desktop, Cursor, Windsurf, and custom agents to the **Juntak Labs Document Intelligence REST API** (ranked #1 on DP-Bench across all metrics and #1 on MPDocBench-Parse).
+
+## Quick Install (`npx -y juntak-mcp`)
+
+Requires Node.js 18+. Zero dependencies.
+
+```json
+{
+  "mcpServers": {
+    "juntak-labs": {
+      "command": "npx",
+      "args": ["-y", "juntak-mcp"],
+      "env": {
+        "JUNTAK_API_KEY": "jtk_live_your_key_here"
+      }
+    }
+  }
+}
+```
 
 ## Tools Included
 
@@ -23,9 +43,7 @@ curl -X POST https://juntaklabs.com/api/v1/keys \
   -d '{"email":"you@company.com"}'
 ```
 
-## 2. Configure in Claude Desktop, Cursor, or Windsurf
-
-Requires Node.js 18+. Zero `npm install` needed.
+## 2. Or Run Directly From Source
 
 ```json
 {
@@ -47,5 +65,6 @@ Requires Node.js 18+. Zero `npm install` needed.
 - PDF Fake Redaction Checker: https://juntaklabs.com/pdf-redaction-checker
 - Bank Statement PDF to Excel: https://juntaklabs.com/bank-statement-to-excel
 - PDF Invoice to Excel: https://juntaklabs.com/invoice-to-excel
+- All Competitor Comparisons: https://juntaklabs.com/alternatives
 - OpenAPI 3.1 Spec: https://juntaklabs.com/openapi.json
 - llms.txt: https://juntaklabs.com/llms.txt
