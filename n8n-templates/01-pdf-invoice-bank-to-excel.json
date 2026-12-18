@@ -1,52 +1,136 @@
 {
-  "name": "Juntak Labs: PDF Bank Statement or Invoice to Excel (.xlsx)",
+  "name": "Extract tables from PDF invoices and bank statements to Excel or Markdown via webhooks",
   "nodes": [
     {
       "parameters": {
-        "content": "## PDF Bank Statement / Invoice to Verified Excel (.xlsx)\n\n1. Get a free API key (200 req/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Replace `YOUR_JUNTAK_API_KEY` in the **Juntak Tables API** node header.\n3. POST any PDF, HWPX, DOCX, or scanned image as binary field `file` to the Webhook URL.\n4. Output: clean multi-sheet `.xlsx` workbook (switch query `output=json` to receive structured JSON rows for Google Sheets or Airtable).",
-        "height": 230,
-        "width": 460
+        "content": "## Automated PDF Table Extraction to Excel (.xlsx) with Full-Document Markdown Fallback\n\nConvert complex PDF invoices, bank statements, financial tables, or scanned documents (including merged cells and multi-page tables) into structured JSON rows and a multi-sheet `.xlsx` workbook.\n\n### 2-Minute Setup\n1. Get a free API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n:\n   - **Name:** `X-API-Key`\n   - **Value:** your `jtk_live_...` key\n3. Select that credential in **Juntak Tables JSON API**, **Juntak Export Excel API**, and **Juntak Full Parse API**.\n4. POST any PDF, scanned image, DOCX, or HWPX as binary field `file` to the Webhook URL (or swap the Webhook for Gmail, Google Drive, or Dropbox).",
+        "height": 340,
+        "width": 520,
+        "color": 4
       },
-      "id": "note-setup-1",
-      "name": "Setup Instructions",
+      "id": "note-tables-overview-1",
+      "name": "Setup & Architecture Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
-        60
+        120,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Smart Two-Path Extraction\n- **True (Tables Found):** Keeps structured JSON table metadata AND exports a clean multi-sheet `.xlsx` file (`binary.excel_file`) ready for Google Drive, Email, or Slack.\n- **False (No Tables Found):** Automatically falls back to `/api/v1/parse` to return clean Markdown text instead of failing with an empty spreadsheet.",
+        "height": 190,
+        "width": 390,
+        "color": 5
+      },
+      "id": "note-tables-branch-1",
+      "name": "Extraction Routing Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -40
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "juntak-pdf-to-excel",
-        "responseMode": "lastNode",
-        "options": {
-          "binaryPropertyName": "file"
-        }
+        "responseMode": "responseNode",
+        "options": {}
       },
-      "id": "webhook-in-1",
-      "name": "Upload PDF Webhook",
+      "id": "webhook-tables-1",
+      "name": "Receive Document Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        240,
-        340
+        160,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/tables?output=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 55000
+        }
+      },
+      "id": "http-tables-json-1",
+      "name": "Juntak Tables JSON API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        280
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-table-count",
+              "leftValue": "={{ Number($json.table_count || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-tables-found-1",
+      "name": "Tables Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const parsed = $input.first().json || {};\nconst incoming = $('Receive Document Webhook').first();\nreturn [{\n  json: {\n    filename: parsed.filename || 'document.pdf',\n    page_count: parsed.page_count || null,\n    table_count: Number(parsed.table_count || 0),\n    tables_preview: Array.isArray(parsed.tables) ? parsed.tables.slice(0, 3) : []\n  },\n  binary: incoming.binary || {}\n}];"
+      },
+      "id": "code-attach-xlsx-1",
+      "name": "Attach File for Excel Export",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        140
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://juntaklabs.com/api/v1/tables?output=xlsx&lang=en",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-API-Key",
-              "value": "={{ $env.JUNTAK_API_KEY || 'YOUR_JUNTAK_API_KEY' }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "multipart-form-data",
         "bodyParameters": {
@@ -65,51 +149,223 @@
               "outputPropertyName": "excel_file"
             }
           },
-          "timeout": 60000
+          "timeout": 55000
         }
       },
-      "id": "http-tables-1",
-      "name": "Juntak Tables API (.xlsx)",
+      "id": "http-tables-xlsx-1",
+      "name": "Juntak Export Excel API",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        520,
+        1200,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst meta = $('Attach File for Excel Export').first().json || {};\nreturn [{\n  json: {\n    extraction_status: 'EXCEL_READY',\n    filename: meta.filename || 'document.pdf',\n    page_count: meta.page_count || null,\n    table_count: meta.table_count || 0,\n    excel_file_ready: Boolean(item.binary && item.binary.excel_file),\n    tables_preview: meta.tables_preview || [],\n    summary: `[Table Extraction] Extracted ${meta.table_count || 0} structured table(s) from ${meta.filename || 'document'} into a multi-sheet .xlsx workbook (binary.excel_file).`\n  },\n  binary: item.binary || {}\n}];"
+      },
+      "id": "code-excel-summary-1",
+      "name": "Build Excel Extraction Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-excel-1",
+      "name": "Respond Excel Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1720,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const parsed = $input.first().json || {};\nconst incoming = $('Receive Document Webhook').first();\nreturn [{\n  json: {\n    filename: parsed.filename || 'document.pdf',\n    page_count: parsed.page_count || null\n  },\n  binary: incoming.binary || {}\n}];"
+      },
+      "id": "code-attach-parse-1",
+      "name": "Attach File for Full Parse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
         340
       ]
     },
     {
       "parameters": {
-        "operation": "write",
-        "fileName": "={{ '/tmp/extracted_' + $now.toMillis() + '.xlsx' }}",
-        "dataPropertyName": "excel_file"
+        "method": "POST",
+        "url": "https://juntaklabs.com/api/v1/parse",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 55000
+        }
       },
-      "id": "write-xlsx-1",
-      "name": "Save Excel Workbook",
-      "type": "n8n-nodes-base.readWriteFile",
-      "typeVersion": 1,
+      "id": "http-parse-fallback-1",
+      "name": "Juntak Full Parse API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        800,
+        1200,
         340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { extraction_status: 'MARKDOWN_FALLBACK', filename: $json.filename || 'document', page_count: $json.page_count || null, table_count: 0, markdown_preview: String($json.markdown || $json.text || '').slice(0, 2000) } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-markdown-1",
+      "name": "Respond Markdown Fallback",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { extraction_status: 'ERROR', detail: $json.message || $json.error || 'Tables API request failed. Verify your X-API-Key credential and ensure the input is a valid PDF, DOCX, HWPX, or image under 4 MB.' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "respond-tables-error-1",
+      "name": "Respond Extraction Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        460
       ]
     }
   ],
   "connections": {
-    "Upload PDF Webhook": {
+    "Receive Document Webhook": {
       "main": [
         [
           {
-            "node": "Juntak Tables API (.xlsx)",
+            "node": "Juntak Tables JSON API",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Juntak Tables API (.xlsx)": {
+    "Juntak Tables JSON API": {
       "main": [
         [
           {
-            "node": "Save Excel Workbook",
+            "node": "Tables Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tables Detected?": {
+      "main": [
+        [
+          {
+            "node": "Attach File for Excel Export",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach File for Full Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach File for Excel Export": {
+      "main": [
+        [
+          {
+            "node": "Juntak Export Excel API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Export Excel API": {
+      "main": [
+        [
+          {
+            "node": "Build Excel Extraction Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Excel Extraction Receipt": {
+      "main": [
+        [
+          {
+            "node": "Respond Excel Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach File for Full Parse": {
+      "main": [
+        [
+          {
+            "node": "Juntak Full Parse API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntak Full Parse API": {
+      "main": [
+        [
+          {
+            "node": "Respond Markdown Fallback",
             "type": "main",
             "index": 0
           }

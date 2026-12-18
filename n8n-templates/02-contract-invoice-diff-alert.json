@@ -1,26 +1,43 @@
 {
-  "name": "Juntak Labs: Compare Two PDF Contracts or Invoices and Alert on Changes",
+  "name": "Compare PDF contracts and invoices for silent clause or number changes via webhooks",
   "nodes": [
     {
       "parameters": {
-        "content": "## Automated Contract / Invoice Revision Diff\n\n1. Get a free API key (200 req/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Set `JUNTAK_API_KEY` env var (or replace `YOUR_JUNTAK_API_KEY` in the HTTP node).\n3. POST `old_file` and `new_file` (PDF, DOCX, or HWPX) to the Webhook URL.\n4. When numeric or clause changes are detected, format a concise summary ready for Slack, Teams, or email.",
-        "height": 220,
-        "width": 470
+        "content": "## Automated Contract & Invoice Revision Diff Alert\n\nCatch subtle clause edits, modified dollar amounts, changed dates, or altered table rows between two versions of a contract, lease, quote, or invoice (digital PDF, scanned PDF, DOCX, or HWPX).\n\n### 2-Minute Setup\n1. Get a free API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n:\n   - **Name:** `X-API-Key`\n   - **Value:** your `jtk_live_...` key\n3. Select that credential in the **Juntak Compare API** node.\n4. POST two files as multipart binary fields `old_file` and `new_file` to the Webhook URL (or swap the Webhook for Google Drive, Gmail, or SharePoint).\n\n### What Happens\n- **Changes Found:** builds a structured change alert with page numbers and severity counts ready to route to Slack, Microsoft Teams, or Email.\n- **Identical Revisions:** returns a clean verification receipt confirming zero differences.",
+        "height": 340,
+        "width": 520,
+        "color": 4
       },
-      "id": "note-diff-1",
-      "name": "Setup Instructions",
+      "id": "note-diff-overview-1",
+      "name": "Setup & Architecture Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
-        60
+        120,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Routing Logic\n- **True (Changes Detected):** Summarizes clause and numeric changes with page references, builds a ready-to-send Slack/Email alert message, and responds with full structured diff JSON.\n- **False (No Changes):** Returns a clean verification receipt (`diff_status = IDENTICAL`).\n- **Error Output:** Returns HTTP 502 with clear troubleshooting guidance.",
+        "height": 190,
+        "width": 390,
+        "color": 5
+      },
+      "id": "note-diff-branch-1",
+      "name": "Change Routing Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -40
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "juntak-compare-pdfs",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {}
       },
       "id": "webhook-diff-1",
@@ -28,23 +45,16 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        220,
-        340
+        160,
+        280
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://juntaklabs.com/api/v1/diff",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-API-Key",
-              "value": "={{ $env.JUNTAK_API_KEY || 'YOUR_JUNTAK_API_KEY' }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "multipart-form-data",
         "bodyParameters": {
@@ -62,7 +72,7 @@
           ]
         },
         "options": {
-          "timeout": 60000
+          "timeout": 55000
         }
       },
       "id": "http-diff-1",
@@ -70,21 +80,118 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        490,
+        420,
+        280
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-total-changes",
+              "leftValue": "={{ Number($json.summary?.total_changes ?? ($json.changes?.length || $json.diffs?.length || 0)) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-diff-changes-1",
+      "name": "Changes Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json || {};\nconst summary = data.summary || {};\nconst rawChanges = Array.isArray(data.changes) ? data.changes : (Array.isArray(data.diffs) ? data.diffs : []);\nconst total = Number(summary.total_changes ?? rawChanges.length);\nconst oldName = data.old_name || 'old_file';\nconst newName = data.new_name || 'new_file';\nconst numericChanges = rawChanges.filter((c) => /amount|number|price|date|percent|numeric/i.test(String(c.category || c.type || c.kind || '')));\nconst topChanges = rawChanges.slice(0, 10).map((c, idx) => ({\n  index: idx + 1,\n  page: c.page ?? c.new_page ?? c.old_page ?? null,\n  kind: c.kind || c.type || c.category || 'modified',\n  old_text: String(c.old_text ?? c.before ?? '').slice(0, 180),\n  new_text: String(c.new_text ?? c.after ?? '').slice(0, 180)\n}));\nreturn [{\n  json: {\n    diff_status: 'CHANGES_DETECTED',\n    old_name: oldName,\n    new_name: newName,\n    total_changes: total,\n    numeric_change_count: numericChanges.length,\n    elapsed_ms: data.elapsed_ms || null,\n    top_changes: topChanges,\n    alert_message: `[Document Diff Alert] ${total} change(s) detected between ${oldName} and ${newName} (${numericChanges.length} numeric/date change(s)). Connect Slack, Teams, or Email here to notify reviewers.`\n  }\n}];"
+      },
+      "id": "code-diff-alert-1",
+      "name": "Build Diff Review Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-diff-alert-1",
+      "name": "Respond Diff Alert",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json || {};\nconst oldName = data.old_name || 'old_file';\nconst newName = data.new_name || 'new_file';\nreturn [{\n  json: {\n    diff_status: 'IDENTICAL',\n    old_name: oldName,\n    new_name: newName,\n    total_changes: 0,\n    elapsed_ms: data.elapsed_ms || null,\n    summary: `[Document Diff Check] No textual or numeric changes detected between ${oldName} and ${newName}.`\n  }\n}];"
+      },
+      "id": "code-diff-identical-1",
+      "name": "Build Identical Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
         340
       ]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json || {};\nconst summary = data.summary || {};\nconst changes = Array.isArray(data.changes) ? data.changes : (Array.isArray(data.diffs) ? data.diffs : []);\nconst total = summary.total_changes ?? changes.length;\nreturn [{\n  json: {\n    has_changes: total > 0,\n    total_changes: total,\n    old_name: data.old_name || 'old_file',\n    new_name: data.new_name || 'new_file',\n    elapsed_ms: data.elapsed_ms || null,\n    top_changes: changes.slice(0, 5),\n    alert_text: `[Juntak Compare] ${total} change(s) found between ${data.old_name || 'v1'} and ${data.new_name || 'v2'}.`\n  }\n}];"
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
       },
-      "id": "code-format-1",
-      "name": "Summarize Diff Alert",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "respond-diff-identical-1",
+      "name": "Respond Identical Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "position": [
-        760,
+        1200,
         340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { diff_status: 'ERROR', detail: $json.message || $json.error || 'Compare API request failed. Verify your X-API-Key credential and send both old_file and new_file as multipart binary fields.' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "respond-diff-error-1",
+      "name": "Respond Compare Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        460
       ]
     }
   ],
@@ -104,7 +211,54 @@
       "main": [
         [
           {
-            "node": "Summarize Diff Alert",
+            "node": "Changes Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Compare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changes Detected?": {
+      "main": [
+        [
+          {
+            "node": "Build Diff Review Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Identical Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Diff Review Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond Diff Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Identical Receipt": {
+      "main": [
+        [
+          {
+            "node": "Respond Identical Receipt",
             "type": "main",
             "index": 0
           }
