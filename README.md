@@ -1,5 +1,7 @@
 # Juntak Labs MCP Server & n8n Templates (Contract Diff, Redaction Audit & Document Parse)
 
+[![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/score.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
+
 Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf) and **importable n8n workflow JSON templates** for the [Juntak Labs Document API](https://juntaklabs.com/en/developers) — self-serve **contract and PDF revision diff** with clickable page coordinates, **PDF fake-redaction hidden-text leak audit and permanent pixel burn-in** with SHA-256 verification headers, and **coordinate-verified PDF, scan, and HWPX table-to-Excel extraction** (ranked #1 on DP-Bench across all metrics and #1 on MPDocBench-Parse).
 
 ![Clicking extracted table cells highlights exact source_bbox coordinates on the original PDF](assets/bbox-highlight-demo.gif)
@@ -80,6 +82,8 @@ curl -X POST https://juntaklabs.com/api/v1/keys \
 - **LLM Discovery (`llms.txt`):** https://juntaklabs.com/llms.txt
 
 ## Glama MCP Directory & Online Inspector
+
+[![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/card.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
 
 Browse this server on [Glama MCP Servers](https://glama.ai/mcp/servers/juntak45/juntak-api-starter) to review its exposed tools and quality score, or test it online with [Glama MCP Inspector](https://glama.ai/mcp/inspector) before installing locally.
 
