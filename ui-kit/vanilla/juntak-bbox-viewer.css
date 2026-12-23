@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: MIT */
+.jbb {
+  --line: #d9d8d2;
+  --gold: #ffb824;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(min(320px, 100%), 1fr);
+  height: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  color: #22221f;
+  font:
+    15px/1.4 system-ui,
+    sans-serif;
+  container-type: inline-size;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.jbb,
+.jbb * {
+  box-sizing: border-box;
+}
+.jbb > section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.jb-right {
+  border-left: 1px solid var(--line);
+}
+.jb-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+}
+.jb-tools span {
+  margin-right: auto;
+  color: #686861;
+  font: 13px monospace;
+}
+.jbb button {
+  cursor: pointer;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 0;
+}
+.jb-tools button {
+  height: 34px;
+  min-width: 34px;
+  border-radius: 5px;
+  font: 16px monospace;
+}
+.jb-tools button:nth-of-type(2) {
+  width: 60px;
+  font-size: 13px;
+}
+.jbb button:disabled {
+  opacity: 0.4;
+}
+.jbb button:hover {
+  background: #f5f4ee;
+}
+.jbb button:focus-visible {
+  outline: 2px solid #935300;
+  outline-offset: -3px;
+}
+.jb-tools .jb-filter {
+  padding: 0 10px;
+  font: 600 12px system-ui;
+}
+.jb-filter[aria-pressed="true"] {
+  color: white;
+  background: #982440;
+}
+.jb-view,
+.jb-list {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.jb-view {
+  background: #e8e8e4;
+  padding: 16px;
+}
+.jb-sheet {
+  position: relative;
+  margin: auto;
+  background: white;
+  box-shadow: 0 2px 7px #24241326;
+}
+.jb-sheet img,
+.jb-sheet svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.jb-sheet rect {
+  cursor: pointer;
+  fill: #73725b;
+  fill-opacity: 0.035;
+  stroke: #28281d59;
+  vector-effect: non-scaling-stroke;
+}
+.jb-sheet rect.review {
+  fill: #d1123b;
+  fill-opacity: 0.07;
+  stroke: #c32847;
+}
+.jb-sheet rect:hover,
+.jb-sheet rect.active {
+  fill: var(--gold);
+  fill-opacity: 0.24;
+  stroke: #e29000;
+  stroke-width: 2;
+}
+.jb-sheet rect.active.review {
+  fill: #ec2348;
+  stroke: #bd0f34;
+}
+.jbb output {
+  padding: 8px 16px;
+  background: #22221f;
+  color: #ffcc68;
+  font: 13px/1.4 monospace;
+  overflow-wrap: anywhere;
+}
+.jb-list button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #e5e4de;
+  padding: 15px 19px;
+  overflow-wrap: anywhere;
+}
+.jb-list small {
+  font: 12px/1.4 monospace;
+  color: #686861;
+}
+.jb-list .review small {
+  color: #a61739;
+}
+.jb-list [aria-current="true"] {
+  background: #fff3d5;
+  box-shadow: inset 4px 0 var(--gold);
+}
+@container (max-width:740px) {
+  .jbb > section {
+    grid-column: 1/-1;
+  }
+  .jb-tools {
+    padding: 6px 10px;
+    min-height: 46px;
+  }
+  .jb-right {
+    border: 0;
+  }
+  .jb-view {
+    padding: 8px;
+  }
+  .jb-list button {
+    padding: 10px 14px;
+    gap: 3px;
+  }
+  .jbb output {
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 760px) {
+  .jbb {
+    grid-template-columns: 100%;
+    grid-template-rows: 55% 45%;
+  }
+}

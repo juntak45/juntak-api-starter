@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sea waybill / Juntak Labs</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../vanilla/juntak-bbox-viewer.css" />
+    <style>
+      body {
+        margin: auto;
+        max-width: 1500px;
+        box-sizing: border-box;
+        padding: 0 4vw;
+        color: #20201e;
+        background: #f9f9f6;
+        font: 14px system-ui;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+      }
+      header,
+      footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        padding: 22px 0;
+      }
+      h1 {
+        font: normal 36px Georgia;
+        margin: 0;
+        letter-spacing: -1px;
+      }
+      b {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        letter-spacing: -0.5px;
+        font-size: 18px;
+      }
+      b:before {
+        content: "";
+        width: 20px;
+        height: 22px;
+        background: linear-gradient(90deg, #21211e 36%, transparent 36% 48%, #ffb824 48%);
+        transform: skew(-14deg);
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+      }
+      footer {
+        color: #595951;
+        padding: 14px 0;
+        font-size: 13px;
+      }
+      @media (max-width: 760px) {
+        body {
+          padding: 0 8px;
+        }
+        header {
+          padding: 14px 4px;
+        }
+        h1 {
+          font-size: 23px;
+        }
+        b {
+          font-size: 15px;
+        }
+        footer {
+          font-size: 11px;
+          padding: 9px 0;
+        }
+        footer span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Juntak Labs</b>
+      <h1>Sea waybill</h1>
+    </header>
+    <main></main>
+    <footer>
+      Source coordinates from the PDF. Confidence scores are illustrative.<span
+        >↑ ↓ Select &nbsp; + − Zoom &nbsp; 0 Reset</span
+      >
+    </footer>
+    <script type="module">
+      import {
+        mountJuntakBBoxViewer,
+        fromJuntakParseResponse,
+      } from "../vanilla/juntak-bbox-viewer.js";
+      const sample = await (await fetch("./sample-data.json")).json();
+      const options = fromJuntakParseResponse(sample);
+      // Demo only. The specimen does not contain measured confidence.
+      options.items[2].confidence = 0.86;
+      options.items[12].confidence = 0.78;
+      options.items.at(-1).confidence = 0.88;
+      mountJuntakBBoxViewer(document.querySelector("main"), options);
+    </script>
+  </body>
+</html>

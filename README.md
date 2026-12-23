@@ -61,6 +61,14 @@ Standard n8n nodes only — no custom community node install required.
 
 ---
 
+### 3. Open-Source PDF BBox Citation Viewer UI Kit (`ui-kit/`)
+
+Click an extracted cell to jump to its exact box on the page, or select a box to find the matching row. The [MIT viewer](ui-kit/README.md) includes React TypeScript and dependency-free Vanilla JS, keyboard navigation, zoom and a review filter for low-confidence cells and redaction leaks.
+
+Run `python -m http.server 8000 --bind 127.0.0.1 --directory ui-kit` and open the [offline sea waybill demo](http://127.0.0.1:8000/demo/). No key or build step required.
+
+---
+
 ## Free Test API Key (200 Requests/Month, No Card)
 
 Generate an instant free key at [juntaklabs.com/en/developers#api-key](https://juntaklabs.com/en/developers#api-key) or via cURL:

@@ -1,0 +1,523 @@
+{
+  "filename": "SEKO-Sea-Waybill-excerpt.pdf",
+  "pages": [
+    {
+      "page": 1,
+      "width": 595.32,
+      "height": 841.92,
+      "image_data_url": "sample-sea-bol-p1.webp",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "OCEANFREIGHT AND CHARGES\nDeclare Cargo Value ________________________________\n \n \nIf Merchant enters a value, Carrier’s per package limitation of liability shall not apply and the \nvalorem rate will b",
+          "bbox": [
+            41.64,
+            398.9,
+            555.33,
+            531.95
+          ],
+          "id": "p1-b3-687bd858f0db"
+        },
+        {
+          "type": "heading",
+          "text": "For and on behalf of the Carrier",
+          "bbox": [
+            41.64,
+            717.74,
+            415.83,
+            730.1
+          ],
+          "id": "p1-b4-2089b0350e36"
+        },
+        {
+          "type": "heading",
+          "text": "by ______________________________",
+          "bbox": [
+            301.97,
+            727.03,
+            448.38,
+            786.46
+          ],
+          "id": "p1-b6-702414549a97"
+        },
+        {
+          "type": "heading",
+          "text": "As Agents for the Carrier",
+          "bbox": [
+            318.55,
+            786.74,
+            408.39,
+            804.94
+          ],
+          "id": "p1-b7-efc2a8c7bd13"
+        }
+      ],
+      "tables": [
+        {
+          "table_index": 0,
+          "cells": [
+            {
+              "cell_id": "t0-r0-c0-0",
+              "row": 0,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Shipper",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                36.24,
+                280.01,
+                142.94
+              ]
+            },
+            {
+              "cell_id": "t0-r0-c1-1",
+              "row": 0,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Sea Waybill (Not Negotiable) for Multimodal Transport And Port to Port Transport",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                36.24,
+                559.2,
+                142.94
+              ]
+            },
+            {
+              "cell_id": "t0-r1-c0-2",
+              "row": 1,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Consignee",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                142.94,
+                280.01,
+                227.42
+              ]
+            },
+            {
+              "cell_id": "t0-r1-c1-3",
+              "row": 1,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                142.94,
+                559.2,
+                227.42
+              ]
+            },
+            {
+              "cell_id": "t0-r2-c0-4",
+              "row": 2,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Notify Party (No liability shall attach to the Carrier or to his Agent for failure to notify. See Clause 16).",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                227.42,
+                280.01,
+                286.61
+              ]
+            },
+            {
+              "cell_id": "t0-r2-c1-5",
+              "row": 2,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Delivery Agent",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                227.42,
+                559.2,
+                286.61
+              ]
+            }
+          ]
+        },
+        {
+          "table_index": 1,
+          "cells": [
+            {
+              "cell_id": "t1-r0-c0-0",
+              "row": 0,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Place of Receipt (Multimodal Transport only)",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                286.61,
+                151.82,
+                312.41
+              ]
+            },
+            {
+              "cell_id": "t1-r0-c1-1",
+              "row": 0,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Pre-carriage by.",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                151.82,
+                286.61,
+                280.01,
+                312.41
+              ]
+            },
+            {
+              "cell_id": "t1-r0-c3-2",
+              "row": 0,
+              "col": 3,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Port of Loading",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                286.61,
+                415.15,
+                312.41
+              ]
+            },
+            {
+              "cell_id": "t1-r0-c5-3",
+              "row": 0,
+              "col": 5,
+              "row_span": 2,
+              "col_span": 2,
+              "text": "Sea Waybill No.",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                415.15,
+                286.61,
+                559.2,
+                331.25
+              ]
+            },
+            {
+              "cell_id": "t1-r1-c0-4",
+              "row": 1,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Vessel",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                312.41,
+                151.82,
+                331.25
+              ]
+            },
+            {
+              "cell_id": "t1-r1-c1-5",
+              "row": 1,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Voyage No.",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                151.82,
+                312.41,
+                280.01,
+                331.25
+              ]
+            },
+            {
+              "cell_id": "t1-r1-c3-6",
+              "row": 1,
+              "col": 3,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Port of Transshipment",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                312.41,
+                415.15,
+                331.25
+              ]
+            },
+            {
+              "cell_id": "t1-r2-c0-7",
+              "row": 2,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Port of Discharge",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                331.25,
+                151.82,
+                357.05
+              ]
+            },
+            {
+              "cell_id": "t1-r2-c1-8",
+              "row": 2,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Place of Delivery (Multimodal Transport only)",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                151.82,
+                331.25,
+                280.01,
+                357.05
+              ]
+            },
+            {
+              "cell_id": "t1-r2-c3-9",
+              "row": 2,
+              "col": 3,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Movement",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                280.01,
+                331.25,
+                380.47,
+                357.05
+              ]
+            },
+            {
+              "cell_id": "t1-r2-c4-10",
+              "row": 2,
+              "col": 4,
+              "row_span": 1,
+              "col_span": 3,
+              "text": "Freight Payable at",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                380.47,
+                331.25,
+                559.2,
+                357.05
+              ]
+            },
+            {
+              "cell_id": "t1-r3-c0-11",
+              "row": 3,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 7,
+              "text": "PARTICULARS FURNISHED BY SHIPPER - CARRIER NOT RESPONSIBLE (See Clause 4c)",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                357.05,
+                559.2,
+                379.37
+              ]
+            },
+            {
+              "cell_id": "t1-r4-c0-12",
+              "row": 4,
+              "col": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Marks and Numbers",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                36.24,
+                379.37,
+                151.82,
+                398.33
+              ]
+            },
+            {
+              "cell_id": "t1-r4-c1-13",
+              "row": 4,
+              "col": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Number of Packages",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                151.82,
+                379.37,
+                241.97,
+                398.33
+              ]
+            },
+            {
+              "cell_id": "t1-r4-c2-14",
+              "row": 4,
+              "col": 2,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Description of Goods",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                241.97,
+                379.37,
+                380.47,
+                398.33
+              ]
+            },
+            {
+              "cell_id": "t1-r4-c4-15",
+              "row": 4,
+              "col": 4,
+              "row_span": 1,
+              "col_span": 2,
+              "text": "Gross Weight kgs",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                380.47,
+                379.37,
+                469.66,
+                398.33
+              ]
+            },
+            {
+              "cell_id": "t1-r4-c6-16",
+              "row": 4,
+              "col": 6,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Measurement",
+              "is_header": false,
+              "source_page": 1,
+              "source_bbox": [
+                469.66,
+                379.37,
+                559.2,
+                398.33
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "width": 595.32,
+      "height": 841.92,
+      "image_data_url": "sample-sea-bol-p2.webp",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "SEKO Container Lines Pte. Ltd.",
+          "bbox": [
+            249.17,
+            57.88,
+            349.81,
+            65.58
+          ],
+          "id": "p2-b2-41d54a62a84b"
+        },
+        {
+          "type": "paragraph",
+          "text": "Singapore Company Registration No. 202325398D \nSEA WAYBILL – FOR PORT TO PORT SHIPMENT OR FOR COMBINED TRANSPORT",
+          "bbox": [
+            219.05,
+            66.55,
+            377.38,
+            76.22
+          ],
+          "id": "p2-b3-8924094607ad"
+        },
+        {
+          "type": "heading",
+          "text": "DEFINITIONS",
+          "bbox": [
+            36.0,
+            89.55,
+            50.3,
+            93.08
+          ],
+          "id": "p2-b4-e4ebc7a6c0d3"
+        },
+        {
+          "type": "paragraph",
+          "text": "\"Sea Waybill\" means this document and whether issued in paper or electronic form. \n“Carriage” means all operations and services undertaken or performed by or on behalf of the Carrier with respect to t",
+          "bbox": [
+            36.0,
+            93.67,
+            289.33,
+            505.21
+          ],
+          "id": "p2-b5-6aec3ce7672c"
+        },
+        {
+          "type": "paragraph",
+          "text": "(a)\nAn act or omission of Merchant or any person acting on behalf of Merchant (other than Carrier);\n(b)\nCompliance with the instructions of any person authorised to give them;\n(c)\nHandling, loading, s",
+          "bbox": [
+            36.0,
+            505.68,
+            290.99,
+            809.29
+          ],
+          "id": "p2-b6-a1b952e45a13"
+        },
+        {
+          "type": "paragraph",
+          "text": "to the normal value of Goods of the same kind and quality. \n(9) \nWhere a Container is used to consolidate Goods and such Container is stuffed by Carrier, the number of packages or shipping units state",
+          "bbox": [
+            305.45,
+            89.59,
+            559.22,
+            189.08
+          ],
+          "id": "p2-b7-0f6201dca8f2"
+        },
+        {
+          "type": "paragraph",
+          "text": "from such Goods and all resulting actions taken by Carrier, and shall post any necessary bonds or financial guarantees as may be required. \n14.\nPROJECTS & HEAVY LIFTS For all projects and heavy lifts,",
+          "bbox": [
+            304.85,
+            189.67,
+            559.27,
+            765.16
+          ],
+          "id": "p2-b8-277324f65327"
+        }
+      ],
+      "tables": []
+    }
+  ]
+}
