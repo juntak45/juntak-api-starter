@@ -1,52 +1,147 @@
 {
-  "name": "Compare PDF contracts and invoices for silent clause or number changes via webhooks",
+  "name": "Detect High-Risk Legal Contract Changes with Juntak Diff API, Slack, Gmail & Sheets",
   "nodes": [
     {
       "parameters": {
-        "content": "## Automated Contract & Invoice Revision Diff Alert\n\nCatch subtle clause edits, modified dollar amounts, changed dates, or altered table rows between two versions of a contract, lease, quote, or invoice (digital PDF, scanned PDF, DOCX, or HWPX).\n\n### 2-Minute Setup\n1. Get a free API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n:\n   - **Name:** `X-API-Key`\n   - **Value:** your `jtk_live_...` key\n3. Select that credential in the **Juntak Compare API** node.\n4. POST two files as multipart binary fields `old_file` and `new_file` to the Webhook URL (or swap the Webhook for Google Drive, Gmail, or SharePoint).\n\n### What Happens\n- **Changes Found:** builds a structured change alert with page numbers and severity counts ready to route to Slack, Microsoft Teams, or Email.\n- **Identical Revisions:** returns a clean verification receipt confirming zero differences.",
-        "height": 340,
-        "width": 520,
+        "content": "## Automated Legal Contract Revision Diff & High-Risk Clause Guardrail\n\nAutomatically compare two revisions of a contract, MSA, lease, or invoice (digital PDF, scanned PDF, DOCX, or HWPX), filter out harmless wording tweaks, and immediately escalate **only high-risk legal clauses, silent numeric/date edits, and scanned OCR conflicts** to Slack and Legal Counsel while logging every run to Google Sheets.\n\n### Who Is This For?\n- Legal ops, procurement, and finance teams reviewing redlined vendor contracts and pricing schedules\n- Automation engineers building contract approval gates without drowning Slack in noisy formatting diffs\n\n### 3-Minute Setup\n1. Get a free Juntak Labs API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n (`Name: X-API-Key`, `Value: jtk_live_...`) and attach it to both **Juntak Compare API** and **Poll Async Compare Job**.\n3. Connect your **Slack**, **Gmail**, and **Google Sheets** credentials, and replace `YOUR_GOOGLE_SHEET_ID` with your audit spreadsheet ID.\n4. POST `old_file`, `new_file`, `deal_name`, `counterparty`, and `reviewer_email` to the Webhook URL:\n```bash\ncurl -X POST https://your-n8n-host/webhook/juntak-contract-diff-guard \\\n  -F old_file=@msa_v1.pdf -F new_file=@msa_v2.pdf \\\n  -F deal_name='Acme FY27 MSA' -F counterparty='Acme Corp' \\\n  -F reviewer_email='counsel@company.com' -F playbook_id='en_msa_standard'\n```",
+        "height": 420,
+        "width": 660,
         "color": 4
       },
-      "id": "note-diff-overview-1",
-      "name": "Setup & Architecture Guide",
+      "id": "note-overview-v2",
+      "name": "Overview & Quick Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        120,
-        -120
+        -260,
+        -340
       ]
     },
     {
       "parameters": {
-        "content": "### Routing Logic\n- **True (Changes Detected):** Summarizes clause and numeric changes with page references, builds a ready-to-send Slack/Email alert message, and responds with full structured diff JSON.\n- **False (No Changes):** Returns a clean verification receipt (`diff_status = IDENTICAL`).\n- **Error Output:** Returns HTTP 502 with clear troubleshooting guidance.",
-        "height": 190,
-        "width": 390,
+        "content": "### Stage 1: Intake, Validation & Async 202 Polling\n- Validates both baseline (`old_file`) and revised (`new_file`) uploads before calling the API.\n- Calls `POST /api/v1/diff` with optional `playbook_id` (`auto`, `en_msa_standard`, `kr_b2b_standard`, `ja_standard_checklist`, `maritime_charterparty_rider`).\n- Large scanned contracts may return HTTP `202` with a `job_id`; the built-in Wait + Poll loop automatically retries up to 15 times without re-uploading files.",
+        "height": 230,
+        "width": 620,
         "color": 5
       },
-      "id": "note-diff-branch-1",
-      "name": "Change Routing Note",
+      "id": "note-stage1-v2",
+      "name": "Stage 1: Intake & Async Compare",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        700,
-        -40
+        440,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 2: High-Risk Clause & Silent Number Triage\nCustomize `HIGH_RISK_PATTERNS` inside the **Classify High-Risk Clauses & Numeric Edits** Code node to match your legal playbook.\nBy default it flags:\n- Liability caps, indemnification, liquidated damages, and penalties\n- Auto-renewal, unilateral termination, IP assignment, non-compete, governing law\n- Silent currency, fee, percentage, payment-term, or date edits\n- Scanned OCR double-check conflicts (`scan.reread.conflicts`), preserving exact page and `bbox` coordinates",
+        "height": 240,
+        "width": 520,
+        "color": 6
+      },
+      "id": "note-stage2-v2",
+      "name": "Stage 2: Risk Classification Rules",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 3: Zero-Noise Escalation & Audit Trail\n- **High-Risk (`CRITICAL` / `HIGH`):** Simultaneously alerts Slack, emails Legal Counsel with an HTML side-by-side clause table, logs to Google Sheets, and returns full escalation JSON.\n- **Routine (`LOW_RISK`):** Skips Slack/Gmail to prevent alert fatigue; appends an audit row to Google Sheets and responds with a receipt.\n- **Identical (`NONE`):** Logs a clean pass to Google Sheets and responds immediately.",
+        "height": 230,
+        "width": 560,
+        "color": 3
+      },
+      "id": "note-stage3-v2",
+      "name": "Stage 3: Multi-Channel Escalation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        -240
       ]
     },
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "juntak-compare-pdfs",
+        "path": "juntak-contract-diff-guard",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "webhook-diff-1",
-      "name": "Receive Two Revisions",
+      "id": "webhook-intake-v2",
+      "name": "Receive Contract Revisions",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        160,
-        280
+        -220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst binary = item.binary || {};\nconst body = item.json?.body || item.json || {};\n\nconst oldKey = binary.old_file ? 'old_file' : (binary.file_a ? 'file_a' : null);\nconst newKey = binary.new_file ? 'new_file' : (binary.file_b ? 'file_b' : null);\n\nif (!oldKey || !newKey) {\n  return [{\n    json: {\n      valid: false,\n      error: 'Both old_file (baseline) and new_file (revised) multipart binary fields are required.'\n    }\n  }];\n}\n\nconst normalizedBinary = {\n  old_file: binary[oldKey],\n  new_file: binary[newKey]\n};\n\nconst allowedPlaybooks = new Set([\n  'auto',\n  'en_msa_standard',\n  'kr_b2b_standard',\n  'ja_standard_checklist',\n  'maritime_charterparty_rider'\n]);\nconst requestedPlaybook = String(body.playbook_id || 'auto').trim();\nconst playbookId = allowedPlaybooks.has(requestedPlaybook) ? requestedPlaybook : 'auto';\n\nreturn [{\n  json: {\n    valid: true,\n    deal_name: String(body.deal_name || 'Untitled Contract Review').trim(),\n    counterparty: String(body.counterparty || 'Unknown Counterparty').trim(),\n    playbook_id: playbookId,\n    reviewer_email: String(body.reviewer_email || 'legal-review@example.com').trim(),\n    slack_channel: String(body.slack_channel || '#legal-contract-review').trim(),\n    old_filename: normalizedBinary.old_file.fileName || 'old_file.pdf',\n    new_filename: normalizedBinary.new_file.fileName || 'new_file.pdf'\n  },\n  binary: normalizedBinary\n}];"
+      },
+      "id": "code-validate-v2",
+      "name": "Validate Files & Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid-input",
+              "leftValue": "={{ Boolean($json.valid) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-valid-v2",
+      "name": "Both Files Attached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        280,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'INVALID_INPUT', detail: $json.error || 'Attach both old_file and new_file as multipart binary fields.' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-400-v2",
+      "name": "Respond Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        580
       ]
     },
     {
@@ -68,20 +163,29 @@
               "parameterType": "formBinaryData",
               "name": "new_file",
               "inputDataFieldName": "new_file"
+            },
+            {
+              "name": "playbook_id",
+              "value": "={{ $json.playbook_id || 'auto' }}"
             }
           ]
         },
         "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
           "timeout": 55000
         }
       },
-      "id": "http-diff-1",
+      "id": "http-compare-v2",
       "name": "Juntak Compare API",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        420,
-        280
+        540,
+        260
       ],
       "onError": "continueErrorOutput"
     },
@@ -95,12 +199,31 @@
           },
           "conditions": [
             {
-              "id": "cond-total-changes",
-              "leftValue": "={{ Number($json.summary?.total_changes ?? ($json.changes?.length || $json.diffs?.length || 0)) }}",
-              "rightValue": 0,
+              "id": "cond-status-202",
+              "leftValue": "={{ Number($json.statusCode || 200) }}",
+              "rightValue": 202,
               "operator": {
                 "type": "number",
-                "operation": "gt"
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-job-id",
+              "leftValue": "={{ String($json.body?.job_id || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-max-polls",
+              "leftValue": "={{ Number($runIndex || 0) }}",
+              "rightValue": 15,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
               }
             }
           ],
@@ -108,99 +231,405 @@
         },
         "options": {}
       },
-      "id": "if-diff-changes-1",
-      "name": "Changes Detected?",
+      "id": "if-async-202-v2",
+      "name": "Async Job Processing (202)?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        680,
+        820,
         220
       ]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json || {};\nconst summary = data.summary || {};\nconst rawChanges = Array.isArray(data.changes) ? data.changes : (Array.isArray(data.diffs) ? data.diffs : []);\nconst total = Number(summary.total_changes ?? rawChanges.length);\nconst oldName = data.old_name || 'old_file';\nconst newName = data.new_name || 'new_file';\nconst numericChanges = rawChanges.filter((c) => /amount|number|price|date|percent|numeric/i.test(String(c.category || c.type || c.kind || '')));\nconst topChanges = rawChanges.slice(0, 10).map((c, idx) => ({\n  index: idx + 1,\n  page: c.page ?? c.new_page ?? c.old_page ?? null,\n  kind: c.kind || c.type || c.category || 'modified',\n  old_text: String(c.old_text ?? c.before ?? '').slice(0, 180),\n  new_text: String(c.new_text ?? c.after ?? '').slice(0, 180)\n}));\nreturn [{\n  json: {\n    diff_status: 'CHANGES_DETECTED',\n    old_name: oldName,\n    new_name: newName,\n    total_changes: total,\n    numeric_change_count: numericChanges.length,\n    elapsed_ms: data.elapsed_ms || null,\n    top_changes: topChanges,\n    alert_message: `[Document Diff Alert] ${total} change(s) detected between ${oldName} and ${newName} (${numericChanges.length} numeric/date change(s)). Connect Slack, Teams, or Email here to notify reviewers.`\n  }\n}];"
+        "amount": "={{ Math.max(2, Math.min(10, Math.ceil(Number($json.body?.retry_after_ms || 3000) / 1000))) }}",
+        "unit": "seconds"
       },
-      "id": "code-diff-alert-1",
-      "name": "Build Diff Review Alert",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        940,
-        140
-      ]
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ $json }}",
-        "options": {
-          "responseCode": 200
-        }
-      },
-      "id": "respond-diff-alert-1",
-      "name": "Respond Diff Alert",
-      "type": "n8n-nodes-base.respondToWebhook",
+      "id": "wait-poll-v2",
+      "name": "Wait Before Polling",
+      "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1200,
-        140
+        820,
+        480
       ]
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json || {};\nconst oldName = data.old_name || 'old_file';\nconst newName = data.new_name || 'new_file';\nreturn [{\n  json: {\n    diff_status: 'IDENTICAL',\n    old_name: oldName,\n    new_name: newName,\n    total_changes: 0,\n    elapsed_ms: data.elapsed_ms || null,\n    summary: `[Document Diff Check] No textual or numeric changes detected between ${oldName} and ${newName}.`\n  }\n}];"
-      },
-      "id": "code-diff-identical-1",
-      "name": "Build Identical Receipt",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        940,
-        340
-      ]
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ $json }}",
+        "method": "GET",
+        "url": "https://juntaklabs.com/api/v1/diff",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "job_id",
+              "value": "={{ $json.body.job_id }}"
+            }
+          ]
+        },
         "options": {
-          "responseCode": 200
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 45000
         }
       },
-      "id": "respond-diff-identical-1",
-      "name": "Respond Identical Receipt",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
+      "id": "http-poll-v2",
+      "name": "Poll Async Compare Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        1200,
-        340
-      ]
+        1060,
+        480
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { diff_status: 'ERROR', detail: $json.message || $json.error || 'Compare API request failed. Verify your X-API-Key credential and send both old_file and new_file as multipart binary fields.' } }}",
+        "responseBody": "={{ { status: 'COMPARE_API_ERROR', detail: $json.message || $json.error || 'Juntak Compare API request failed. Verify your X-API-Key credential and ensure both files are readable PDFs/DOCX/HWPX under 4 MB.' } }}",
         "options": {
           "responseCode": 502
         }
       },
-      "id": "respond-diff-error-1",
-      "name": "Respond Compare Error",
+      "id": "respond-502-v2",
+      "name": "Respond Compare API Error",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        680,
-        460
+        1060,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst data = (raw && typeof raw.body === 'object' && raw.body !== null) ? raw.body : raw;\nconst meta = $('Validate Files & Config').first().json || {};\n\nconst summary = data.summary || {};\nconst changes = Array.isArray(data.changes)\n  ? data.changes\n  : (Array.isArray(data.diffs) ? data.diffs : []);\nconst apiRiskFlags = Array.isArray(data.risk_flags)\n  ? data.risk_flags\n  : (Array.isArray(data.playbook_findings) ? data.playbook_findings : []);\nconst ocrConflicts = Array.isArray(data.scan?.reread?.conflicts)\n  ? data.scan.reread.conflicts\n  : [];\n\nconst totalChanges = Number(summary.total_changes ?? changes.length);\n\nconst HIGH_RISK_PATTERNS = [\n  { tag: 'liability_cap', re: /\\b(unlimited\\s+liability|liability\\s+cap|limitation\\s+of\\s+liability|consequential\\s+damages|indemnif\\w*)\\b|손해배상|책임\\s*제한|損害賠償|責任制限/i },\n  { tag: 'penalty_damages', re: /\\b(liquidated\\s+damages|penalty|late\\s+fee|default\\s+interest|forfeit\\w*)\\b|위약금|지체상금|연체이자|違約金|遅延損害金/i },\n  { tag: 'termination_renewal', re: /\\b(auto-?renew\\w*|automatic\\s+renewal|termination\\s+for\\s+convenience|without\\s+cause|irrevocable|lock-?in)\\b|자동\\s*갱신|일방\\s*해지|自動更新|中途解約/i },\n  { tag: 'ip_exclusivity', re: /\\b(intellectual\\s+property|assign\\s+all\\s+rights|work\\s+made\\s+for\\s+hire|non-?compete|exclusiv\\w*|perpetual\\s+license)\\b|지식재산권|경업\\s*금지|독점|知的財産権|競業避止/i },\n  { tag: 'governing_law', re: /\\b(governing\\s+law|jurisdiction|arbitration|class\\s+action|waive\\s+jury)\\b|준거법|관할\\s*법원|중재|準拠法|管轄裁判所/i },\n  { tag: 'payment_terms', re: /\\b(net\\s*\\d+|payment\\s+terms|price\\s+increase|fee\\s+escalation|non-?refundable)\\b|지급\\s*기한|대금\\s*지급|환불\\s*불가|支払条件|返金不可/i }\n];\n\nconst NUM_TOKEN_RE = /(?:[$€£¥₩]\\s?\\d[\\d,]*(?:\\.\\d+)?|\\d[\\d,]*(?:\\.\\d+)?\\s?(?:%|USD|EUR|GBP|KRW|JPY|days?|months?|years?|원|만원|억원|円|日|ヶ月|年))/gi;\n\nfunction extractNumbers(text) {\n  return (String(text || '').match(NUM_TOKEN_RE) || []).map((s) => s.replace(/\\s+/g, '').toLowerCase());\n}\n\nconst highRiskChanges = [];\nconst routineChanges = [];\nlet numericEditCount = 0;\n\nchanges.forEach((c, idx) => {\n  const oldText = String(c.old_text ?? c.before ?? '').trim();\n  const newText = String(c.new_text ?? c.after ?? '').trim();\n  const combined = `${c.title || ''} ${c.section || ''} ${oldText} ${newText}`;\n  const reasons = [];\n\n  const apiSev = String(c.severity || c.risk || '').toLowerCase();\n  if (apiSev === 'critical' || apiSev === 'high') {\n    reasons.push(`api_${apiSev}`);\n  }\n  if (/amount|number|price|date|percent|numeric/i.test(String(c.category || c.type || c.kind || ''))) {\n    reasons.push('numeric_or_date_edit');\n  }\n\n  for (const rule of HIGH_RISK_PATTERNS) {\n    if (rule.re.test(combined)) {\n      reasons.push(rule.tag);\n    }\n  }\n\n  const oldNums = extractNumbers(oldText);\n  const newNums = extractNumbers(newText);\n  const numbersChanged = oldNums.join('|') !== newNums.join('|') && (oldNums.length > 0 || newNums.length > 0);\n  if (numbersChanged && !reasons.includes('numeric_or_date_edit')) {\n    reasons.push('numeric_or_date_edit');\n  }\n  if (reasons.includes('numeric_or_date_edit')) {\n    numericEditCount += 1;\n  }\n\n  const normalized = {\n    index: idx + 1,\n    kind: c.kind || c.type || c.category || 'modified',\n    page_old: c.old_loc?.page ?? c.old_page ?? c.page ?? null,\n    page_new: c.new_loc?.page ?? c.new_page ?? c.page ?? null,\n    old_bbox: c.old_loc?.bbox ?? null,\n    new_bbox: c.new_loc?.bbox ?? null,\n    old_text: oldText.slice(0, 260),\n    new_text: newText.slice(0, 260),\n    risk_reasons: Array.from(new Set(reasons))\n  };\n\n  if (normalized.risk_reasons.length > 0) {\n    highRiskChanges.push(normalized);\n  } else {\n    routineChanges.push(normalized);\n  }\n});\n\nconst highRiskCount = highRiskChanges.length + apiRiskFlags.length;\nconst ocrConflictCount = ocrConflicts.length;\n\nlet route = 'IDENTICAL';\nlet riskLevel = 'NONE';\nif (highRiskCount > 0 || ocrConflictCount > 0) {\n  route = 'HIGH_RISK';\n  const hasCritical = highRiskChanges.some((x) =>\n    x.risk_reasons.includes('liability_cap') ||\n    x.risk_reasons.includes('penalty_damages') ||\n    x.risk_reasons.includes('api_critical')\n  );\n  riskLevel = (hasCritical || highRiskCount >= 3) ? 'CRITICAL' : 'HIGH';\n} else if (totalChanges > 0) {\n  route = 'LOW_RISK';\n  riskLevel = 'LOW';\n}\n\nconst dealName = meta.deal_name || 'Contract Review';\nconst counterparty = meta.counterparty || 'Counterparty';\nconst oldName = data.old_name || meta.old_filename || 'old_file.pdf';\nconst newName = data.new_name || meta.new_filename || 'new_file.pdf';\n\nconst topBulletLines = highRiskChanges.slice(0, 8).map((c) => {\n  const pageLabel = c.page_new ? `p.${c.page_new}` : (c.page_old ? `p.${c.page_old}` : 'n/a');\n  const tags = c.risk_reasons.join(', ');\n  const before = c.old_text ? c.old_text.slice(0, 110) : '(added)';\n  const after = c.new_text ? c.new_text.slice(0, 110) : '(deleted)';\n  return `- [${pageLabel}] (${tags})\\n  Before: ${before}\\n  After: ${after}`;\n});\n\nconst conflictLines = ocrConflicts.slice(0, 4).map((cf) =>\n  `- [OCR Check p.${cf.page || '?'} ${cf.side || ''}] \"${cf.primary || ''}\" vs \"${cf.candidate || ''}\" (${cf.reason || 'verify scan'})`\n);\n\nconst slackText = [\n  `*[${riskLevel} CONTRACT RISK ALERT]* ${dealName} (${counterparty})`,\n  `Files: \\`${oldName}\\` -> \\`${newName}\\``,\n  `Summary: ${highRiskCount} high-risk change(s), ${numericEditCount} numeric/date edit(s), ${totalChanges} total diff(s), ${ocrConflictCount} scan OCR check(s).`,\n  topBulletLines.length ? '\\n*Flagged Clauses & Silent Numeric Edits:*\\n' + topBulletLines.join('\\n') : '',\n  conflictLines.length ? '\\n*Scanned OCR Double-Checks:*\\n' + conflictLines.join('\\n') : '',\n  '\\nVerify each flagged clause against its original page coordinate before signing.'\n].filter(Boolean).join('\\n');\n\nconst esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst htmlRows = highRiskChanges.slice(0, 12).map((c) => `\n  <tr>\n    <td style=\"padding:8px;border:1px solid #d1d5db;\">p.${esc(c.page_new || c.page_old || '?')}</td>\n    <td style=\"padding:8px;border:1px solid #d1d5db;\"><strong>${esc(c.risk_reasons.join(', '))}</strong></td>\n    <td style=\"padding:8px;border:1px solid #d1d5db;background:#fef2f2;\">${esc(c.old_text || '(added)')}</td>\n    <td style=\"padding:8px;border:1px solid #d1d5db;background:#ecfdf5;\">${esc(c.new_text || '(deleted)')}</td>\n  </tr>`).join('');\n\nconst emailSubject = `[${riskLevel} Risk] ${dealName}: ${highRiskCount} high-risk contract change(s) detected`;\nconst emailHtml = `\n  <div style=\"font-family:Arial,sans-serif;color:#111827;line-height:1.5;\">\n    <h2 style=\"color:#b91c1c;margin-bottom:8px;\">Contract Revision Risk Escalation (${esc(riskLevel)})</h2>\n    <p><strong>Deal:</strong> ${esc(dealName)} | <strong>Counterparty:</strong> ${esc(counterparty)}<br/>\n    <strong>Baseline:</strong> ${esc(oldName)} | <strong>Revised:</strong> ${esc(newName)}<br/>\n    <strong>Counts:</strong> ${highRiskCount} high-risk, ${numericEditCount} numeric/date edits, ${totalChanges} total changes, ${ocrConflictCount} scan OCR conflicts</p>\n    ${htmlRows ? `<table style=\"border-collapse:collapse;width:100%;font-size:13px;\">\n      <thead><tr style=\"background:#f3f4f6;\">\n        <th style=\"padding:8px;border:1px solid #d1d5db;text-align:left;\">Page</th>\n        <th style=\"padding:8px;border:1px solid #d1d5db;text-align:left;\">Risk Tags</th>\n        <th style=\"padding:8px;border:1px solid #d1d5db;text-align:left;\">Original</th>\n        <th style=\"padding:8px;border:1px solid #d1d5db;text-align:left;\">Revised</th>\n      </tr></thead>\n      <tbody>${htmlRows}</tbody>\n    </table>` : '<p>Review attached OCR verification conflicts before signing.</p>'}\n    <p style=\"margin-top:14px;color:#4b5563;font-size:12px;\">Generated automatically by n8n + Juntak Compare API with page and bounding-box coordinates preserved.</p>\n  </div>`;\n\nconst topSummary = highRiskChanges[0]\n  ? `p.${highRiskChanges[0].page_new || highRiskChanges[0].page_old || '?'} [${highRiskChanges[0].risk_reasons.join(', ')}]`\n  : (totalChanges > 0 ? `${totalChanges} routine wording edit(s)` : 'Identical revisions');\n\nreturn [{\n  json: {\n    route,\n    risk_level: riskLevel,\n    timestamp: new Date().toISOString(),\n    deal_name: dealName,\n    counterparty,\n    playbook_id: meta.playbook_id || 'auto',\n    reviewer_email: meta.reviewer_email || 'legal-review@example.com',\n    slack_channel: meta.slack_channel || '#legal-contract-review',\n    old_name: oldName,\n    new_name: newName,\n    total_changes: totalChanges,\n    high_risk_count: highRiskCount,\n    routine_change_count: routineChanges.length,\n    numeric_edit_count: numericEditCount,\n    ocr_conflict_count: ocrConflictCount,\n    elapsed_ms: data.elapsed_ms || null,\n    top_finding: topSummary,\n    high_risk_changes: highRiskChanges.slice(0, 20),\n    routine_changes: routineChanges.slice(0, 10),\n    api_risk_flags: apiRiskFlags.slice(0, 15),\n    ocr_conflicts: ocrConflicts.slice(0, 10),\n    slack_text: slackText,\n    email_subject: emailSubject,\n    email_html: emailHtml\n  }\n}];"
+      },
+      "id": "code-classify-v2",
+      "name": "Classify High-Risk Clauses & Numeric Edits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-high-risk",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "HIGH_RISK",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-high-risk-v2",
+      "name": "High-Risk Clause Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slack_text }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert-v2",
+      "name": "Send Urgent Legal Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.reviewer_email }}",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "html",
+        "message": "={{ $json.email_html }}",
+        "options": {}
+      },
+      "id": "gmail-alert-v2",
+      "name": "Email Legal Counsel (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1740,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Contract_Diff_Audit_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "deal_name": "={{ $json.deal_name }}",
+            "counterparty": "={{ $json.counterparty }}",
+            "old_file": "={{ $json.old_name }}",
+            "new_file": "={{ $json.new_name }}",
+            "risk_level": "={{ $json.risk_level }}",
+            "total_changes": "={{ $json.total_changes }}",
+            "high_risk_count": "={{ $json.high_risk_count }}",
+            "numeric_edit_count": "={{ $json.numeric_edit_count }}",
+            "ocr_conflict_count": "={{ $json.ocr_conflict_count }}",
+            "top_finding": "={{ $json.top_finding }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-high-v2",
+      "name": "Log High-Risk Audit (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1740,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'ESCALATED_HIGH_RISK', risk_level: $json.risk_level, deal_name: $json.deal_name, counterparty: $json.counterparty, total_changes: $json.total_changes, high_risk_count: $json.high_risk_count, numeric_edit_count: $json.numeric_edit_count, ocr_conflict_count: $json.ocr_conflict_count, high_risk_changes: $json.high_risk_changes, ocr_conflicts: $json.ocr_conflicts, notified_channels: ['slack', 'gmail', 'google_sheets'] } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-high-v2",
+      "name": "Respond High-Risk Escalation",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2040,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-low-risk",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "LOW_RISK",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-routine-v2",
+      "name": "Routine Changes Present?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Contract_Diff_Audit_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "deal_name": "={{ $json.deal_name }}",
+            "counterparty": "={{ $json.counterparty }}",
+            "old_file": "={{ $json.old_name }}",
+            "new_file": "={{ $json.new_name }}",
+            "risk_level": "={{ $json.risk_level }}",
+            "total_changes": "={{ $json.total_changes }}",
+            "high_risk_count": "={{ $json.high_risk_count }}",
+            "numeric_edit_count": "={{ $json.numeric_edit_count }}",
+            "ocr_conflict_count": "={{ $json.ocr_conflict_count }}",
+            "top_finding": "={{ $json.top_finding }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-low-v2",
+      "name": "Log Routine Diff (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2040,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'LOW_RISK_LOGGED', risk_level: 'LOW', deal_name: $('Classify High-Risk Clauses & Numeric Edits').first().json.deal_name, total_changes: $('Classify High-Risk Clauses & Numeric Edits').first().json.total_changes, high_risk_count: 0, routine_changes: $('Classify High-Risk Clauses & Numeric Edits').first().json.routine_changes, note: 'No high-risk clauses or numeric edits detected; logged silently to Google Sheets.' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-low-v2",
+      "name": "Respond Low-Risk Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Contract_Diff_Audit_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "deal_name": "={{ $json.deal_name }}",
+            "counterparty": "={{ $json.counterparty }}",
+            "old_file": "={{ $json.old_name }}",
+            "new_file": "={{ $json.new_name }}",
+            "risk_level": "NONE",
+            "total_changes": 0,
+            "high_risk_count": 0,
+            "numeric_edit_count": 0,
+            "ocr_conflict_count": 0,
+            "top_finding": "Identical revisions"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-clean-v2",
+      "name": "Log Identical Pass (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2040,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'IDENTICAL', risk_level: 'NONE', deal_name: $('Classify High-Risk Clauses & Numeric Edits').first().json.deal_name, total_changes: 0, high_risk_count: 0, note: 'Zero textual or numeric differences detected between both contract revisions.' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-clean-v2",
+      "name": "Respond Identical Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        740
       ]
     }
   ],
   "connections": {
-    "Receive Two Revisions": {
+    "Receive Contract Revisions": {
+      "main": [
+        [
+          {
+            "node": "Validate Files & Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Files & Config": {
+      "main": [
+        [
+          {
+            "node": "Both Files Attached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Both Files Attached?": {
       "main": [
         [
           {
             "node": "Juntak Compare API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Validation Error",
             "type": "main",
             "index": 0
           }
@@ -211,50 +640,141 @@
       "main": [
         [
           {
-            "node": "Changes Detected?",
+            "node": "Async Job Processing (202)?",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Compare Error",
+            "node": "Respond Compare API Error",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Changes Detected?": {
+    "Async Job Processing (202)?": {
       "main": [
         [
           {
-            "node": "Build Diff Review Alert",
+            "node": "Wait Before Polling",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Build Identical Receipt",
+            "node": "Classify High-Risk Clauses & Numeric Edits",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build Diff Review Alert": {
+    "Wait Before Polling": {
       "main": [
         [
           {
-            "node": "Respond Diff Alert",
+            "node": "Poll Async Compare Job",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build Identical Receipt": {
+    "Poll Async Compare Job": {
+      "main": [
+        [
+          {
+            "node": "Async Job Processing (202)?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Compare API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify High-Risk Clauses & Numeric Edits": {
+      "main": [
+        [
+          {
+            "node": "High-Risk Clause Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High-Risk Clause Detected?": {
+      "main": [
+        [
+          {
+            "node": "Send Urgent Legal Alert (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email Legal Counsel (Gmail)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log High-Risk Audit (Google Sheets)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond High-Risk Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Routine Changes Present?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Routine Changes Present?": {
+      "main": [
+        [
+          {
+            "node": "Log Routine Diff (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Identical Pass (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Routine Diff (Google Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Respond Low-Risk Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Identical Pass (Google Sheets)": {
       "main": [
         [
           {
