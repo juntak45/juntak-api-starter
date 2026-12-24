@@ -2,6 +2,8 @@
 
 [![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/score.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-juntak45-juntak-api-starter-c0d88aa0/badge.svg)](https://www.tensorblock.co/mcp/servers/github-juntak45-juntak-api-starter-c0d88aa0)
+
 Zero-dependency Model Context Protocol (MCP) server connecting Claude Desktop, Cursor, Windsurf, and custom agents to the **Juntak Labs Document Intelligence REST API** (ranked #1 on DP-Bench across all metrics and #1 on MPDocBench-Parse).
 
 ## Quick Install (`npx -y juntak-mcp`)
