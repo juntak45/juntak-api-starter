@@ -1,8 +1,8 @@
-# Juntak Labs MCP Server & n8n Templates (Contract Diff, Redaction Audit & Document Parse)
+# Juntak Labs MCP Server, BBox UI Kit & n8n Templates (Document AI v1.2.0)
 
 [![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/score.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
 
-Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf) and **importable n8n workflow JSON templates** for the [Juntak Labs Document API](https://juntaklabs.com/en/developers) — self-serve **contract and PDF revision diff** with clickable page coordinates, **PDF fake-redaction hidden-text leak audit and permanent pixel burn-in** with SHA-256 verification headers, and **coordinate-verified PDF, scan, and HWPX table-to-Excel extraction** (ranked #1 on DP-Bench across all metrics and #1 on MPDocBench-Parse).
+Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf), **MIT PDF BBox Citation Viewer UI kit**, and **importable n8n workflow JSON templates** for the [Juntak Labs Document API v1.2.0](https://juntaklabs.com/en/developers) — coordinate-verified **PDF, scan, HWPX, and Office parsing**, **structured JSON extraction** with 14 built-in presets and custom schemas, **deterministic math and tamper verification**, **contract and PDF revision diff** with clickable page coordinates, **PDF fake-redaction audit and permanent pixel burn-in** with SHA-256 verification headers, **multi-document binder splitting**, and **lossless HWPX/PDF form filling**.
 
 ![Clicking extracted table cells highlights exact source_bbox coordinates on the original PDF](assets/bbox-highlight-demo.gif)
 
@@ -13,14 +13,22 @@ Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf) and **importab
 ## What Is Included
 
 ### 1. Zero-Dependency MCP Server (`mcp-server/` + root `Dockerfile`)
-Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes 6 tools over stdio JSON-RPC:
+Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes **12 tools** over stdio JSON-RPC (`juntak-mcp@1.2.0`):
 
-- `juntak_compare_documents` (`POST /api/v1/diff`): Compare two contract, invoice, or policy revisions (PDF, DOCX, HWPX) and isolate changed amounts, dates, and clauses
+- `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, structured tables, cell-level `source_bbox` coordinates, and `quality_summary`
+- `juntak_extract_tables_excel` (`POST /api/v1/tables`): Convert bank statements, invoices, and merged tables directly into a multi-sheet `.xlsx` file or JSON
+- `juntak_list_extract_presets` (`GET /api/v1/extract/presets`): List built-in extraction presets and JSON Schemas (no API key required)
+- `juntak_extract_structured` (`POST /api/v1/extract`): Extract validated JSON fields using a preset and/or custom JSON Schema with field-level source citations
+- `juntak_verify_document` (`POST /api/v1/verify`): Run deterministic arithmetic cross-checks, balance checks, and fake-redaction or tamper screening
+- `juntak_compare_documents` (`POST /api/v1/diff`): Compare two contract, invoice, or policy revisions (PDF, DOCX, HWPX) with automatic async 202 polling to isolate changed amounts, dates, and clauses
 - `juntak_audit_redaction` (`POST /api/v1/redact/audit`): Detect hidden selectable text underneath fake black boxes and leaked PDF metadata
 - `juntak_redact_pii` (`POST /api/v1/redact`): Scan or permanently burn-in redact PII with SHA-256 verification headers
-- `juntak_extract_tables_excel` (`POST /api/v1/tables`): Convert bank statements, invoices, and merged tables directly into a multi-sheet `.xlsx` file or JSON
-- `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, tables, and cell coordinates
+- `juntak_split_binder` (`POST /api/v1/split`): Split a multi-document PDF binder (up to 50 pages) into classified segments with optional base64 PDF slices
+- `juntak_inspect_form` (`POST /api/v1/fill/inspect`): Inspect fillable fields, table cells, and checkboxes in `.hwpx` or `.pdf` templates
+- `juntak_fill_form` (`POST /api/v1/fill`): Fill `.hwpx` or `.pdf` templates without breaking layout, writing the output file or returning JSON with `X-Fill-Report`
 - `juntak_get_usage` (`GET /api/v1/usage`): Check monthly free or paid quota
+
+For large files over 10 MB (up to 50 MB), the REST API also exposes presigned async uploads (`POST /api/v1/uploads` and `POST /api/v1/jobs`) documented in [`openapi.json`](https://juntaklabs.com/openapi.json).
 
 Add to Claude Desktop, Cursor, or Windsurf in one line via npm (`npx -y juntak-mcp`):
 
@@ -69,7 +77,7 @@ Run `python -m http.server 8000 --bind 127.0.0.1 --directory ui-kit` and open th
 
 ---
 
-## Free Test API Key (200 Requests/Month, No Card)
+## Free Test API Key (1,000 Requests/Month, No Card)
 
 Generate an instant free key at [juntaklabs.com/en/developers#api-key](https://juntaklabs.com/en/developers#api-key) or via cURL:
 
@@ -79,14 +87,18 @@ curl -X POST https://juntaklabs.com/api/v1/keys \
   -d '{"email":"dev@company.com"}'
 ```
 
+Machine-readable auth and key setup guide for coding agents: [juntaklabs.com/auth.md](https://juntaklabs.com/auth.md)
+
 ## No-Login Browser Tools & Specs
 
+- **Parse + Cell BBox Playground:** https://juntaklabs.com/parse?lang=en
+- **Public Failure-Case Challenge:** https://juntaklabs.com/challenge
 - **Compare Two PDF Contracts:** https://juntaklabs.com/compare-pdf-contracts
 - **PDF Fake Redaction Leak Checker:** https://juntaklabs.com/pdf-redaction-checker
-- **Parse + Cell BBox Playground:** https://juntaklabs.com/parse?lang=en
 - **Bank Statement PDF to Excel:** https://juntaklabs.com/bank-statement-to-excel
 - **Invoice PDF to Excel:** https://juntaklabs.com/invoice-to-excel
 - **OpenAPI 3.1 Spec:** https://juntaklabs.com/openapi.json
+- **Agent Auth Guide (`auth.md`):** https://juntaklabs.com/auth.md
 - **LLM Discovery (`llms.txt`):** https://juntaklabs.com/llms.txt
 
 ## Glama MCP Directory & Online Inspector

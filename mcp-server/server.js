@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Juntak Labs MCP Server (stdio JSON-RPC 2.0, zero external dependencies, Node >= 18).
+// Juntak Labs MCP Server v1.2.0 (stdio JSON-RPC 2.0, zero external dependencies, Node >= 18).
 // Connects Claude Desktop, Cursor, Windsurf, and custom MCP clients to live https://juntaklabs.com/api/v1/* endpoints.
 import fs from "node:fs";
 import path from "node:path";
@@ -8,12 +8,13 @@ import readline from "node:readline";
 const API_BASE = String(process.env.JUNTAK_API_BASE || "https://juntaklabs.com").replace(/\/+$/, "");
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const PROTOCOL_VERSION = "2024-11-05";
+const SERVER_VERSION = "1.2.0";
 
 const TOOLS = [
   {
     name: "juntak_parse_document",
     description:
-      "Parse a PDF, HWPX, DOCX, XLSX, or scanned image (up to 4 MB) into structured Markdown, table counts, and cell coordinates using Juntak Labs DP-Bench #1 parser.",
+      "Parse a PDF, HWPX, DOCX, XLSX, or scanned image (up to 4 MB) into structured Markdown, table counts, and cell coordinates.",
     inputSchema: {
       type: "object",
       required: ["file_path"],
@@ -57,9 +58,54 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
+    name: "juntak_list_extract_presets",
+    description:
+      "List available structured extraction presets (tax invoices, invoices, purchase orders, quotations, receipts, delivery notes, bills of lading, and business registrations across KO, JA, and EN). Requires no API key.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "juntak_extract_structured",
+    description:
+      "Extract structured JSON fields and line items from a document using a preset or custom JSON schema, returning per-field source_bbox coordinates, confidence, needs_review flags, and arithmetic checks.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string", description: "Local path to the input document (up to 4 MB)." },
+        preset: {
+          type: "string",
+          description: "Optional extraction preset name from juntak_list_extract_presets (provide preset or schema).",
+        },
+        schema: {
+          type: "object",
+          description: "Optional custom JSON Schema object describing fields to extract (provide preset or schema).",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "juntak_verify_document",
+    description:
+      "Run deterministic single-document integrity verification: arithmetic subtotal and balance checks, fake-redaction hidden text leaks, opaque whiteout patches, font anomalies, and revision history checks.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string", description: "Local path to the PDF, HWPX, DOCX, XLSX, or image file (up to 4 MB)." },
+        preset: { type: "string", description: "Optional verification preset." },
+        document_type: { type: "string", description: "Optional document type hint (e.g. invoice, bank_statement, financial_statement)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
     name: "juntak_compare_documents",
     description:
-      "Compare two revisions of a contract, invoice, purchase order, or policy (PDF, DOCX, HWPX, TXT, MD) and return changed amounts, dates, and clauses.",
+      "Compare two revisions of a contract, invoice, purchase order, or policy (PDF, DOCX, HWPX, TXT, MD) and return changed amounts, dates, and clauses with page coordinates.",
     inputSchema: {
       type: "object",
       required: ["old_file_path", "new_file_path"],
@@ -70,6 +116,20 @@ const TOOLS = [
           type: "string",
           description: "Optional checklist playbook (auto, en_msa_standard, kr_b2b_standard, ja_standard_checklist, maritime_charterparty_rider).",
         },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "juntak_audit_redaction",
+    description:
+      "Audit a PDF for hidden selectable text underneath fake black boxes and leaked metadata before publishing or sharing.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string", description: "Local path to the PDF file to audit (up to 4 MB)." },
       },
       additionalProperties: false,
     },
@@ -110,18 +170,85 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
-    name: "juntak_audit_redaction",
+    name: "juntak_split_binder",
     description:
-      "Audit a PDF for hidden selectable text underneath fake black boxes and leaked metadata before publishing or sharing.",
+      "Split and classify a multi-document PDF binder (up to 50 pages, 4 MB) into individual logical document page ranges and types.",
     inputSchema: {
       type: "object",
       required: ["file_path"],
       properties: {
-        file_path: { type: "string", description: "Local path to the PDF file to audit (up to 4 MB)." },
+        file_path: { type: "string", description: "Local path to the multi-document PDF binder." },
+        categories: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of expected document category labels.",
+        },
+        mode: {
+          type: "string",
+          default: "auto",
+          description: "Split mode (default: 'auto').",
+        },
+        include_pdf_slices: {
+          type: "boolean",
+          default: false,
+          description: "If true, include base64-encoded split PDF slices in the JSON response.",
+        },
       },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "juntak_inspect_form",
+    description:
+      "Inspect fillable fields, table cell labels, placeholders, and checkboxes inside a Korean .hwpx form or AcroForm .pdf before filling.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string", description: "Local path to the .hwpx or .pdf form template (up to 4 MB)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "juntak_fill_form",
+    description:
+      "Losslessly fill a Korean .hwpx form or AcroForm .pdf while preserving original formatting, returning the saved filled file and round-trip fill report.",
+    inputSchema: {
+      type: "object",
+      required: ["file_path"],
+      properties: {
+        file_path: { type: "string", description: "Local path to the .hwpx or .pdf form template (up to 4 MB)." },
+        values: {
+          type: "object",
+          description: "Flat key-value map of field labels or placeholders to scalar replacement values.",
+        },
+        by_cell: {
+          type: "array",
+          items: { type: "object" },
+          description: "Optional HWPX cell-index write targets for table cells.",
+        },
+        flatten: {
+          type: "boolean",
+          default: false,
+          description: "For PDF AcroForms only: flatten filled fields into static page graphics.",
+        },
+        output: {
+          type: "string",
+          enum: ["file", "json"],
+          default: "file",
+          description: "'file' writes the filled .hwpx or .pdf to disk (default); 'json' returns JSON metadata and base64 payload.",
+        },
+        output_path: {
+          type: "string",
+          description: "Optional destination path when output='file'. Defaults to <input_stem>_filled<ext>.",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "juntak_get_usage",
@@ -135,7 +262,7 @@ function requireApiKey() {
   const key = String(process.env.JUNTAK_API_KEY || "").trim();
   if (!key) {
     throw new Error(
-      "JUNTAK_API_KEY environment variable is not set. Issue a free API key (200 requests/month, no card) at https://juntaklabs.com/en/developers#api-key"
+      "JUNTAK_API_KEY environment variable is not set. Issue a free API key (1,000 requests/month, no card) at https://juntaklabs.com/en/developers#api-key"
     );
   }
   return key;
@@ -152,7 +279,7 @@ function readLocalFile(filePath) {
   }
   if (stat.size > MAX_UPLOAD_BYTES) {
     throw new Error(
-      `File exceeds the 4 MB public API gateway limit (${(stat.size / (1024 * 1024)).toFixed(2)} MB). Split pages or contact founder@juntaklabs.com for larger files.`
+      `File exceeds the 4 MB direct API gateway limit (${(stat.size / (1024 * 1024)).toFixed(2)} MB). Use chunked async uploads (/api/v1/uploads + /api/v1/jobs, up to 50 MB) or contact founder@juntaklabs.com.`
     );
   }
   return {
@@ -180,7 +307,18 @@ async function parseErrorDetail(res) {
   }
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function handleTool(name, args = {}) {
+  if (name === "juntak_list_extract_presets") {
+    const res = await fetch(`${API_BASE}/api/v1/extract/presets`);
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    const data = await res.json();
+    return { text: JSON.stringify(data, null, 2) };
+  }
+
   const apiKey = requireApiKey();
   const authHeaders = { "X-API-Key": apiKey };
 
@@ -207,6 +345,7 @@ async function handleTool(name, args = {}) {
       filename: data.filename || f.name,
       page_count: data.page_count ?? pages.length,
       table_count: tableCount,
+      quality_summary: data.quality_summary,
       markdown_truncated: truncated,
       quota: quotaInfo(res.headers),
       markdown: truncated ? md.slice(0, maxChars) + "\n...[truncated]" : md,
@@ -248,6 +387,33 @@ async function handleTool(name, args = {}) {
     };
   }
 
+  if (name === "juntak_extract_structured") {
+    const f = readLocalFile(args.file_path);
+    if (!args.preset && !args.schema) {
+      throw new Error("Provide either 'preset' or 'schema' for juntak_extract_structured.");
+    }
+    const fd = new FormData();
+    fd.append("file", new Blob([f.bytes]), f.name);
+    if (args.preset) fd.append("preset", String(args.preset));
+    if (args.schema) fd.append("schema", JSON.stringify(args.schema));
+    const res = await fetch(`${API_BASE}/api/v1/extract`, { method: "POST", headers: authHeaders, body: fd });
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    const data = await res.json();
+    return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+  }
+
+  if (name === "juntak_verify_document") {
+    const f = readLocalFile(args.file_path);
+    const fd = new FormData();
+    fd.append("file", new Blob([f.bytes]), f.name);
+    if (args.preset) fd.append("preset", String(args.preset));
+    if (args.document_type) fd.append("document_type", String(args.document_type));
+    const res = await fetch(`${API_BASE}/api/v1/verify`, { method: "POST", headers: authHeaders, body: fd });
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    const data = await res.json();
+    return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+  }
+
   if (name === "juntak_compare_documents") {
     const oldF = readLocalFile(args.old_file_path);
     const newF = readLocalFile(args.new_file_path);
@@ -255,7 +421,31 @@ async function handleTool(name, args = {}) {
     fd.append("old_file", new Blob([oldF.bytes]), oldF.name);
     fd.append("new_file", new Blob([newF.bytes]), newF.name);
     if (args.playbook_id) fd.append("playbook_id", String(args.playbook_id));
-    const res = await fetch(`${API_BASE}/api/v1/diff`, { method: "POST", headers: authHeaders, body: fd });
+    let res = await fetch(`${API_BASE}/api/v1/diff`, { method: "POST", headers: authHeaders, body: fd });
+    if (res.status === 202) {
+      const queued = await res.json();
+      const jobId = queued?.job_id;
+      if (!jobId) {
+        return { text: JSON.stringify({ ...queued, quota: quotaInfo(res.headers) }, null, 2) };
+      }
+      for (let attempt = 0; attempt < 45; attempt++) {
+        const retrySec = Number(res.headers.get("retry-after") || queued.retry_after || 2);
+        await sleep(Math.min(5000, Math.max(250, retrySec * 1000)));
+        res = await fetch(`${API_BASE}/api/v1/diff?job_id=${encodeURIComponent(jobId)}`, { headers: authHeaders });
+        if (res.status === 202) continue;
+        break;
+      }
+    }
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    const data = await res.json();
+    return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+  }
+
+  if (name === "juntak_audit_redaction") {
+    const f = readLocalFile(args.file_path);
+    const fd = new FormData();
+    fd.append("file", new Blob([f.bytes]), f.name);
+    const res = await fetch(`${API_BASE}/api/v1/redact/audit`, { method: "POST", headers: authHeaders, body: fd });
     if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
     const data = await res.json();
     return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
@@ -300,14 +490,77 @@ async function handleTool(name, args = {}) {
     };
   }
 
-  if (name === "juntak_audit_redaction") {
+  if (name === "juntak_split_binder") {
     const f = readLocalFile(args.file_path);
     const fd = new FormData();
     fd.append("file", new Blob([f.bytes]), f.name);
-    const res = await fetch(`${API_BASE}/api/v1/redact/audit`, { method: "POST", headers: authHeaders, body: fd });
+    if (Array.isArray(args.categories) && args.categories.length > 0) {
+      fd.append("categories", JSON.stringify(args.categories));
+    }
+    if (args.mode) fd.append("mode", String(args.mode));
+    if (args.include_pdf_slices) fd.append("include_pdf_slices", "true");
+    const res = await fetch(`${API_BASE}/api/v1/split`, { method: "POST", headers: authHeaders, body: fd });
     if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
     const data = await res.json();
     return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+  }
+
+  if (name === "juntak_inspect_form") {
+    const f = readLocalFile(args.file_path);
+    const fd = new FormData();
+    fd.append("file", new Blob([f.bytes]), f.name);
+    const res = await fetch(`${API_BASE}/api/v1/fill/inspect`, { method: "POST", headers: authHeaders, body: fd });
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    const data = await res.json();
+    return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+  }
+
+  if (name === "juntak_fill_form") {
+    const f = readLocalFile(args.file_path);
+    const hasValues = args.values && typeof args.values === "object" && Object.keys(args.values).length > 0;
+    const hasCells = Array.isArray(args.by_cell) && args.by_cell.length > 0;
+    if (!hasValues && !hasCells) {
+      throw new Error("Provide 'values' (key-value map) and/or 'by_cell' (for HWPX) in juntak_fill_form.");
+    }
+    const output = args.output === "json" ? "json" : "file";
+    const fd = new FormData();
+    fd.append("file", new Blob([f.bytes]), f.name);
+    fd.append("values", JSON.stringify(hasValues ? args.values : {}));
+    if (hasCells) fd.append("by_cell", JSON.stringify(args.by_cell));
+    if (args.flatten) fd.append("flatten", "true");
+    fd.append("output", output);
+    const qs = output === "json" ? "?output=json" : "";
+    const res = await fetch(`${API_BASE}/api/v1/fill${qs}`, { method: "POST", headers: authHeaders, body: fd });
+    if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
+    if (output === "json") {
+      const data = await res.json();
+      return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    const parsedPath = path.parse(f.resolved);
+    const outPath = path.resolve(args.output_path || path.join(parsedPath.dir, `${parsedPath.name}_filled${parsedPath.ext}`));
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, buf);
+    let fillReport = res.headers.get("x-fill-report");
+    if (fillReport) {
+      try {
+        fillReport = JSON.parse(fillReport);
+      } catch {
+        // keep raw string
+      }
+    }
+    return {
+      text: JSON.stringify(
+        {
+          saved_filled_path: outPath,
+          bytes: buf.length,
+          fill_report: fillReport,
+          quota: quotaInfo(res.headers),
+        },
+        null,
+        2
+      ),
+    };
   }
 
   throw new Error(`Unknown tool: ${name}`);
@@ -328,7 +581,6 @@ rl.on("line", async (line) => {
     return;
   }
   const { id, method, params } = req;
-  // Notifications have no id and expect no reply
   if (id === undefined || id === null) return;
 
   try {
@@ -339,7 +591,7 @@ rl.on("line", async (line) => {
         result: {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: "juntak-mcp-server", version: "1.0.0" },
+          serverInfo: { name: "juntak-mcp-server", version: SERVER_VERSION },
         },
       });
       return;
