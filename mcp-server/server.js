@@ -320,7 +320,7 @@ async function readDocument(url, init) {
   let response = await fetch(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(120000) });
   if (response.status !== 202) return response;
   const receipt = await response.json();
-  if (!/^[A-Za-z0-9_-]{12,64}$/.test(receipt.job_id)) throw new Error("Invalid document job receipt.");
+  if (!/^[a-f0-9]{32}$/.test(receipt.job_id)) throw new Error("Invalid document job receipt.");
   // Rebuild the URL locally. Never forward a key to a host supplied in a receipt.
   const query = new URLSearchParams(new URL(url).search);
   query.set("direct", "1");
