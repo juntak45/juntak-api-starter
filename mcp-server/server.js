@@ -311,6 +311,39 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Rebuild the URL locally. Never forward a key to a host supplied in a receipt.
+async function readDocument(url, init) {
+  let response = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(60000) });
+  const original = new URL(url);
+  const deadline = Date.now() + 10 * 60000;
+  let job;
+  while (response.status === 202) {
+    const receipt = await response.json();
+    if (!/^[a-f0-9]{32}$/.test(receipt.job_id) || (job && job !== receipt.job_id)) {
+      throw new Error("Invalid document job receipt.");
+    }
+    job = receipt.job_id;
+    const query = new URLSearchParams(original.search);
+    query.set("direct", "1");
+    const poll = API_BASE + "/api/v1/jobs/" + job + "?" + query;
+    const delay = Number(response.headers.get("retry-after") || receipt.retry_after_seconds) || 2;
+    const wait = Math.max(100, delay * 1000);
+    if (Date.now() + wait >= deadline) throw new Error("Job still pending. Resume with GET " + poll);
+    await sleep(wait);
+    try {
+      response = await fetch(poll, { headers: init.headers, redirect: "error", signal: AbortSignal.timeout(40000) });
+    } catch {
+      throw new Error("Result unavailable. Resume with GET " + poll);
+    }
+    if (response.headers.get("x-juntak-job-status") === "failed") break;
+    if (response.status === 429 || response.status >= 500) {
+      throw new Error("API " + response.status + ". Retry GET " + poll + " after " + (response.headers.get("retry-after") || 5) + " seconds.");
+    }
+  }
+  if (response.status === 429) throw new Error("Request limited. Retry after " + (response.headers.get("retry-after") || 5) + " seconds.");
+  return response;
+}
+
 async function handleTool(name, args = {}) {
   if (name === "juntak_list_extract_presets") {
     const res = await fetch(`${API_BASE}/api/v1/extract/presets`);
@@ -320,7 +353,7 @@ async function handleTool(name, args = {}) {
   }
 
   const apiKey = requireApiKey();
-  const authHeaders = { "X-API-Key": apiKey };
+  const authHeaders = { "X-API-Key": apiKey, "User-Agent": "juntak-mcp" };
 
   if (name === "juntak_get_usage") {
     const res = await fetch(`${API_BASE}/api/v1/usage`, { headers: authHeaders });
@@ -334,7 +367,7 @@ async function handleTool(name, args = {}) {
     const maxChars = Math.min(50000, Math.max(500, Number(args.max_markdown_chars || 12000)));
     const fd = new FormData();
     fd.append("file", new Blob([f.bytes]), f.name);
-    const res = await fetch(`${API_BASE}/api/v1/parse`, { method: "POST", headers: authHeaders, body: fd });
+    const res = await readDocument(`${API_BASE}/api/v1/parse`, { method: "POST", headers: authHeaders, body: fd });
     if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
     const data = await res.json();
     const pages = Array.isArray(data.pages) ? data.pages : [];
@@ -359,7 +392,7 @@ async function handleTool(name, args = {}) {
     const lang = ["en", "ko", "ja"].includes(args.lang) ? args.lang : "en";
     const fd = new FormData();
     fd.append("file", new Blob([f.bytes]), f.name);
-    const res = await fetch(`${API_BASE}/api/v1/tables?output=${output}&lang=${lang}`, {
+    const res = await readDocument(`${API_BASE}/api/v1/tables?output=${output}&lang=${lang}`, {
       method: "POST",
       headers: authHeaders,
       body: fd,
@@ -396,7 +429,7 @@ async function handleTool(name, args = {}) {
     fd.append("file", new Blob([f.bytes]), f.name);
     if (args.preset) fd.append("preset", String(args.preset));
     if (args.schema) fd.append("schema", JSON.stringify(args.schema));
-    const res = await fetch(`${API_BASE}/api/v1/extract`, { method: "POST", headers: authHeaders, body: fd });
+    const res = await readDocument(`${API_BASE}/api/v1/extract`, { method: "POST", headers: authHeaders, body: fd });
     if (!res.ok) throw new Error(`API ${res.status}: ${await parseErrorDetail(res)}`);
     const data = await res.json();
     return { text: JSON.stringify({ ...data, quota: quotaInfo(res.headers) }, null, 2) };

@@ -16,6 +16,7 @@ fs.writeFileSync(samplePdf2, "%PDF-1.4\n%sample2");
 fs.writeFileSync(sampleHwpx, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
 
 let diffPolls = 0;
+const delayed = new Map();
 
 const mock = http.createServer(async (req, res) => {
   for await (const _ of req) {}
@@ -36,6 +37,22 @@ const mock = http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ prefix: "jtk_live_000000", plan: "free", monthly_limit: 1000, used: 1, remaining: 999 }));
     return;
+  }
+  if (req.method === "POST" && /^\/api\/v1\/(parse|tables|extract)(?:\?|$)/.test(req.url)) {
+    const id = String(delayed.size + 1).padStart(32, "0");
+    delayed.set(id, req.url);
+    res.writeHead(202, { "retry-after": "0.1" });
+    res.end(JSON.stringify({ job_id: id, poll_url: "https://example.invalid/" }));
+    return;
+  }
+  if (req.url.startsWith("/api/v1/jobs/")) {
+    const url = new URL(req.url, "http://localhost");
+    const path = delayed.get(url.pathname.split("/").pop());
+    assert.equal(req.method, "GET");
+    assert.equal(url.searchParams.get("direct"), "1");
+    url.searchParams.delete("direct");
+    assert.equal(url.search, new URL(path, "http://localhost").search);
+    req.url = path;
   }
   if (req.url === "/api/v1/parse") {
     res.writeHead(200, { "content-type": "application/json", ...qHeaders });
