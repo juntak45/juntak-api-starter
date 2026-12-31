@@ -320,7 +320,7 @@ async function readDocument(url, init) {
   let response = await fetch(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(120000) });
   if (response.status !== 202) return response;
   const receipt = await response.json();
-  if (!/^[a-f0-9]{32}$/.test(receipt.job_id)) throw new Error("Invalid document job receipt.");
+  if (!/^[A-Za-z0-9_-]{12,64}$/.test(receipt.job_id)) throw new Error("Invalid document job receipt.");
   // Rebuild the URL locally. Never forward a key to a host supplied in a receipt.
   const query = new URLSearchParams(new URL(url).search);
   query.set("direct", "1");
@@ -328,10 +328,13 @@ async function readDocument(url, init) {
   const deadline = Date.now() + 10 * 60000;
   let wait = waitSeconds(response, 2);
   let missed = 0;
+  let body;
   while (missed < 6 && Date.now() + wait * 1000 < deadline) {
     await sleep(Math.max(100, wait * 1000));
     try {
       response = await fetch(poll, { headers: init.headers, redirect: "error", signal: AbortSignal.timeout(60000) });
+      // An answer that breaks off on its way counts as a look that failed.
+      body = await response.arrayBuffer();
     } catch {
       missed += 1;
       wait = 5;
@@ -339,11 +342,12 @@ async function readDocument(url, init) {
     }
     const failed = response.headers.get("x-juntak-job-status") === "failed";
     const again = response.status === 202 || response.status === 429 || response.status >= 500;
-    if (failed || !again) return response;
+    const answer = () => new Response(body, { status: response.status, headers: response.headers });
+    if (failed || !again) return answer();
     missed = response.status === 202 ? 0 : missed + 1;
     wait = waitSeconds(response, response.status === 202 ? 2 : 5);
     // The end of a monthly quota does not pass while somebody waits.
-    if (response.status === 429 && Date.now() + wait * 1000 >= deadline) return response;
+    if (response.status === 429 && Date.now() + wait * 1000 >= deadline) return answer();
   }
   throw new Error("The document is not finished yet. Its result can be fetched later with GET " + poll);
 }

@@ -54,6 +54,10 @@ const mock = http.createServer(async (req, res) => {
       (req) => req.socket.destroy(),
       (_, res) => { res.writeHead(503, { "retry-after": "0.1" }); res.end("{}"); },
       (_, res) => { res.writeHead(202, { "retry-after": "0.1" }); res.end("{}"); },
+      (_, res) => {
+        res.writeHead(200, { "content-type": "application/json", "content-length": "500" });
+        res.write('{"filename":"inv', () => res.destroy());
+      },
     ]);
     if (body.includes("%damaged")) looks.set(id, [(_, res) => {
       res.writeHead(500, { "content-type": "application/json", "x-juntak-job-status": "failed" });
