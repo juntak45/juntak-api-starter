@@ -1,4 +1,4 @@
-// End-to-end stdio JSON-RPC test for juntak-mcp-server v1.2.0 against a local mock API server.
+// End-to-end stdio JSON-RPC test for juntak-mcp-server v1.2.1 against a local mock API server.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -16,10 +16,13 @@ fs.writeFileSync(samplePdf2, "%PDF-1.4\n%sample2");
 fs.writeFileSync(sampleHwpx, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
 
 let diffPolls = 0;
+let uploads = 0;
 const delayed = new Map();
+const looks = new Map();
 
 const mock = http.createServer(async (req, res) => {
-  for await (const _ of req) {}
+  let body = "";
+  for await (const chunk of req) body += chunk.toString("latin1");
   if (req.url === "/api/v1/extract/presets") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ presets: ["invoice", "financial_statement", "kr_contract"] }));
@@ -39,19 +42,38 @@ const mock = http.createServer(async (req, res) => {
     return;
   }
   if (req.method === "POST" && /^\/api\/v1\/(parse|tables|extract)(?:\?|$)/.test(req.url)) {
+    assert.equal(req.headers.prefer, "respond-async, wait=20");
+    uploads++;
+    if (body.includes("%quota")) {
+      res.writeHead(429, { "content-type": "application/json", "retry-after": "864000", ...qHeaders });
+      return res.end(JSON.stringify({ code: "quota_exceeded", detail: "Monthly quota of 1000 requests reached." }));
+    }
     const id = String(delayed.size + 1).padStart(32, "0");
     delayed.set(id, req.url);
+    if (body.includes("%shaky")) looks.set(id, [
+      (req) => req.socket.destroy(),
+      (_, res) => { res.writeHead(503, { "retry-after": "0.1" }); res.end("{}"); },
+      (_, res) => { res.writeHead(202, { "retry-after": "0.1" }); res.end("{}"); },
+    ]);
+    if (body.includes("%damaged")) looks.set(id, [(_, res) => {
+      res.writeHead(500, { "content-type": "application/json", "x-juntak-job-status": "failed" });
+      res.end(JSON.stringify({ code: "processing_failed", detail: "This file is damaged." }));
+    }]);
     res.writeHead(202, { "retry-after": "0.1" });
     res.end(JSON.stringify({ job_id: id, poll_url: "https://example.invalid/" }));
     return;
   }
   if (req.url.startsWith("/api/v1/jobs/")) {
     const url = new URL(req.url, "http://localhost");
-    const path = delayed.get(url.pathname.split("/").pop());
+    const id = url.pathname.split("/").pop();
+    const path = delayed.get(id);
+    assert.equal(req.headers.prefer, undefined);
     assert.equal(req.method, "GET");
     assert.equal(url.searchParams.get("direct"), "1");
     url.searchParams.delete("direct");
     assert.equal(url.search, new URL(path, "http://localhost").search);
+    const look = looks.get(id)?.shift();
+    if (look) return look(req, res);
     req.url = path;
   }
   if (req.url === "/api/v1/parse") {
@@ -162,9 +184,9 @@ function rpc(method, params = {}) {
 }
 
 try {
-  const init = await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1.2.0" } });
+  const init = await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1.2.1" } });
   assert.equal(init.result.serverInfo.name, "juntak-mcp-server");
-  assert.equal(init.result.serverInfo.version, "1.2.0");
+  assert.equal(init.result.serverInfo.version, "1.2.1");
 
   const list = await rpc("tools/list");
   assert.equal(list.result.tools.length, 12);
@@ -180,6 +202,23 @@ try {
   const parsed = await rpc("tools/call", { name: "juntak_parse_document", arguments: { file_path: samplePdf } });
   assert.equal(parsed.result.isError, false);
   assert.equal(JSON.parse(parsed.result.content[0].text).table_count, 1);
+
+  // A look that fails is repeated without a second upload. A refusal is told in its own words.
+  const parse = (name, words) => {
+    fs.writeFileSync(path.join(tmpDir, name), "%PDF-1.4\n" + words);
+    return rpc("tools/call", { name: "juntak_parse_document", arguments: { file_path: path.join(tmpDir, name) } });
+  };
+  const sent = uploads;
+  const shaky = await parse("shaky.pdf", "%shaky");
+  assert.equal(shaky.result.isError, false);
+  assert.equal(JSON.parse(shaky.result.content[0].text).table_count, 1);
+  assert.equal(uploads, sent + 1);
+  const damaged = await parse("damaged.pdf", "%damaged");
+  assert.equal(damaged.result.isError, true);
+  assert.match(damaged.result.content[0].text, /This file is damaged/);
+  const quota = await parse("quota.pdf", "%quota");
+  assert.equal(quota.result.isError, true);
+  assert.match(quota.result.content[0].text, /Monthly quota of 1000 requests reached/);
 
   const xlsxOut = path.join(tmpDir, "out.xlsx");
   const excel = await rpc("tools/call", { name: "juntak_extract_tables_excel", arguments: { file_path: samplePdf, output_path: xlsxOut } });
@@ -225,7 +264,7 @@ try {
   assert.ok(fs.existsSync(filledOut));
   assert.equal(JSON.parse(filled.result.content[0].text).fill_report.round_trip_ok, true);
 
-  console.log("MCP_SERVER_V120_TEST_PASS: all 12 tools + async diff 202 polling + binary xlsx/pdf/hwpx writes verified!");
+  console.log("MCP_SERVER_V121_TEST_PASS: all 12 tools + async diff 202 polling + binary xlsx/pdf/hwpx writes verified!");
 } finally {
   proc.kill();
   mock.close();

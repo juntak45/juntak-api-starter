@@ -1,6 +1,6 @@
 {
   "name": "juntak-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "mcpName": "io.github.juntak45/juntak-mcp",
   "description": "Zero-dependency MCP server for PDF/HWPX parsing with cell coordinates, structured schema extraction, math and tamper verification, contract revision diff, fake-redaction audit, PII burn-in, binder split, and lossless form fill.",
   "type": "module",

@@ -22,7 +22,7 @@ Requires Node.js 18+. Zero dependencies.
 }
 ```
 
-## Tools Included (12 Tools in v1.2.0)
+## Tools Included (12 Tools in v1.2.1)
 
 | Tool | Endpoint | What it does |
 | --- | --- | --- |

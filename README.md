@@ -13,7 +13,7 @@ Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf), **MIT PDF BBo
 ## What Is Included
 
 ### 1. Zero-Dependency MCP Server (`mcp-server/` + root `Dockerfile`)
-Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes **12 tools** over stdio JSON-RPC (`juntak-mcp@1.2.0`):
+Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes **12 tools** over stdio JSON-RPC (`juntak-mcp@1.2.1`):
 
 - `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, structured tables, cell-level `source_bbox` coordinates, and `quality_summary`
 - `juntak_extract_tables_excel` (`POST /api/v1/tables`): Convert bank statements, invoices, and merged tables directly into a multi-sheet `.xlsx` file or JSON

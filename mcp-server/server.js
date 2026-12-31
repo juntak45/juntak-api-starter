@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Juntak Labs MCP Server v1.2.0 (stdio JSON-RPC 2.0, zero external dependencies, Node >= 18).
+// Juntak Labs MCP Server v1.2.1 (stdio JSON-RPC 2.0, zero external dependencies, Node >= 18).
 // Connects Claude Desktop, Cursor, Windsurf, and custom MCP clients to live https://juntaklabs.com/api/v1/* endpoints.
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +8,7 @@ import readline from "node:readline";
 const API_BASE = String(process.env.JUNTAK_API_BASE || "https://juntaklabs.com").replace(/\/+$/, "");
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const PROTOCOL_VERSION = "2024-11-05";
-const SERVER_VERSION = "1.2.0";
+const SERVER_VERSION = "1.2.1";
 
 const TOOLS = [
   {
@@ -311,37 +311,41 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Rebuild the URL locally. Never forward a key to a host supplied in a receipt.
+const waitSeconds = (response, otherwise) => Number(response.headers.get("retry-after")) || otherwise;
+
+// A long document answers with a receipt after 20 seconds, so no request has to outlive its connection. The document is
+// read on meanwhile, and a look that fails is repeated. Nothing is uploaded or counted twice.
 async function readDocument(url, init) {
-  let response = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(60000) });
-  const original = new URL(url);
+  const headers = { ...init.headers, Prefer: "respond-async, wait=20" };
+  let response = await fetch(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(120000) });
+  if (response.status !== 202) return response;
+  const receipt = await response.json();
+  if (!/^[a-f0-9]{32}$/.test(receipt.job_id)) throw new Error("Invalid document job receipt.");
+  // Rebuild the URL locally. Never forward a key to a host supplied in a receipt.
+  const query = new URLSearchParams(new URL(url).search);
+  query.set("direct", "1");
+  const poll = API_BASE + "/api/v1/jobs/" + receipt.job_id + "?" + query;
   const deadline = Date.now() + 10 * 60000;
-  let job;
-  while (response.status === 202) {
-    const receipt = await response.json();
-    if (!/^[a-f0-9]{32}$/.test(receipt.job_id) || (job && job !== receipt.job_id)) {
-      throw new Error("Invalid document job receipt.");
-    }
-    job = receipt.job_id;
-    const query = new URLSearchParams(original.search);
-    query.set("direct", "1");
-    const poll = API_BASE + "/api/v1/jobs/" + job + "?" + query;
-    const delay = Number(response.headers.get("retry-after") || receipt.retry_after_seconds) || 2;
-    const wait = Math.max(100, delay * 1000);
-    if (Date.now() + wait >= deadline) throw new Error("Job still pending. Resume with GET " + poll);
-    await sleep(wait);
+  let wait = waitSeconds(response, 2);
+  let missed = 0;
+  while (missed < 6 && Date.now() + wait * 1000 < deadline) {
+    await sleep(Math.max(100, wait * 1000));
     try {
-      response = await fetch(poll, { headers: init.headers, redirect: "error", signal: AbortSignal.timeout(40000) });
+      response = await fetch(poll, { headers: init.headers, redirect: "error", signal: AbortSignal.timeout(60000) });
     } catch {
-      throw new Error("Result unavailable. Resume with GET " + poll);
+      missed += 1;
+      wait = 5;
+      continue;
     }
-    if (response.headers.get("x-juntak-job-status") === "failed") break;
-    if (response.status === 429 || response.status >= 500) {
-      throw new Error("API " + response.status + ". Retry GET " + poll + " after " + (response.headers.get("retry-after") || 5) + " seconds.");
-    }
+    const failed = response.headers.get("x-juntak-job-status") === "failed";
+    const again = response.status === 202 || response.status === 429 || response.status >= 500;
+    if (failed || !again) return response;
+    missed = response.status === 202 ? 0 : missed + 1;
+    wait = waitSeconds(response, response.status === 202 ? 2 : 5);
+    // The end of a monthly quota does not pass while somebody waits.
+    if (response.status === 429 && Date.now() + wait * 1000 >= deadline) return response;
   }
-  if (response.status === 429) throw new Error("Request limited. Retry after " + (response.headers.get("retry-after") || 5) + " seconds.");
-  return response;
+  throw new Error("The document is not finished yet. Its result can be fetched later with GET " + poll);
 }
 
 async function handleTool(name, args = {}) {
