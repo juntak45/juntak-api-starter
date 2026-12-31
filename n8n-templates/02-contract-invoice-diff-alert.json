@@ -3,66 +3,82 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Automated Legal Contract Revision Diff & High-Risk Clause Guardrail\n\nAutomatically compare two revisions of a contract, MSA, lease, or invoice (digital PDF, scanned PDF, DOCX, or HWPX), filter out harmless wording tweaks, and immediately escalate **only high-risk legal clauses, silent numeric/date edits, and scanned OCR conflicts** to Slack and Legal Counsel while logging every run to Google Sheets.\n\n### Who Is This For?\n- Legal ops, procurement, and finance teams reviewing redlined vendor contracts and pricing schedules\n- Automation engineers building contract approval gates without drowning Slack in noisy formatting diffs\n\n### 3-Minute Setup\n1. Get a free Juntak Labs API key (200 requests/month, no credit card) at https://juntaklabs.com/en/developers#api-key\n2. Create an **HTTP Header Auth** credential in n8n (`Name: X-API-Key`, `Value: jtk_live_...`) and attach it to both **Juntak Compare API** and **Poll Async Compare Job**.\n3. Connect your **Slack**, **Gmail**, and **Google Sheets** credentials, and replace `YOUR_GOOGLE_SHEET_ID` with your audit spreadsheet ID.\n4. POST `old_file`, `new_file`, `deal_name`, `counterparty`, and `reviewer_email` to the Webhook URL:\n```bash\ncurl -X POST https://your-n8n-host/webhook/juntak-contract-diff-guard \\\n  -F old_file=@msa_v1.pdf -F new_file=@msa_v2.pdf \\\n  -F deal_name='Acme FY27 MSA' -F counterparty='Acme Corp' \\\n  -F reviewer_email='counsel@company.com' -F playbook_id='en_msa_standard'\n```",
-        "height": 420,
-        "width": 660,
-        "color": 4
+        "content": "## Automated Legal Contract Revision Diff & High-Risk Clause Guardrail\n\nCompare two revisions of a contract, MSA, lease, or invoice (digital PDF, scanned PDF, DOCX, HWPX, TXT, or MD), ignore harmless formatting edits, and escalate high-risk clauses, silent numeric/date edits, and scanned OCR conflicts to Slack and Legal Counsel while logging every run to Google Sheets.\n\n### Who's it for\n- Legal operations, procurement, and finance teams reviewing redlined vendor agreements and pricing schedules\n- Automation engineers building pre-signature contract approval gates without noisy Slack alerts\n\n### How it works\n1. **Trigger & Input Validation:** A POST webhook accepts `old_file` (baseline) and `new_file` (revised) binary uploads plus deal metadata, rejecting incomplete requests with HTTP 400.\n2. **Juntak Compare API & Async Polling:** Calls `POST /api/v1/diff` with an optional playbook. When large or scanned files return HTTP 202, the built-in Wait and Poll loop checks `GET /api/v1/diff?job_id=...` up to 15 times without re-uploading.\n3. **Risk Classification & Escalation:** Flags liability caps, penalties, auto-renewal, IP assignment, governing law, payment terms, silent currency/date edits, and OCR reread conflicts, routing `CRITICAL`/`HIGH` diffs to Slack and Gmail.\n4. **Audit Logging & Webhook Receipt:** Appends a structured audit row to Google Sheets for every branch (`HIGH_RISK`, `LOW_RISK`, `IDENTICAL`) and returns a JSON receipt to the caller.\n\n### How to set up\n1. Create an **HTTP Header Auth** credential (`Name: X-API-Key`, `Value: jtk_live_...`) and attach it to both **Juntak Compare API** and **Poll Async Compare Job**.\n2. Connect your **Slack**, **Gmail**, and **Google Sheets** credentials, and replace `YOUR_GOOGLE_SHEET_ID` in all three Google Sheets nodes with your audit spreadsheet ID.\n3. Activate the workflow and POST two revisions to the Webhook URL:\n```bash\ncurl -X POST https://your-n8n-host/webhook/juntak-contract-diff-guard \\\n  -F old_file=@msa_v1.pdf -F new_file=@msa_v2.pdf \\\n  -F deal_name=\"Acme FY27 MSA\" -F counterparty=\"Acme Corp\" \\\n  -F reviewer_email=\"counsel@company.com\" -F playbook_id=\"en_msa_standard\"\n```\n\n### Requirements\n- Free Juntak Labs API key (1,000 requests/month, no credit card): https://juntaklabs.com/en/developers#api-key\n- Files within the direct API gateway limit (up to 4 MiB combined, 30 pages per document)\n- Slack workspace, Gmail account, and Google Sheet with a `Contract_Diff_Audit_Log` tab\n\n### How to customize\n- Edit `HIGH_RISK_PATTERNS` in **Classify High-Risk Clauses & Numeric Edits** to match your internal legal playbook.\n- Pass `playbook_id` (`auto`, `en_msa_standard`, `kr_b2b_standard`, `ja_standard_checklist`, or `maritime_charterparty_rider`) and `slack_channel` per webhook request.\n- Swap the Webhook trigger for Google Drive, Gmail attachment, or DocuSign triggers.",
+        "height": 1120,
+        "width": 740,
+        "color": 7
       },
       "id": "note-overview-v2",
-      "name": "Overview & Quick Setup Guide",
+      "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -260,
-        -340
+        -1120,
+        0
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 1: Intake, Validation & Async 202 Polling\n- Validates both baseline (`old_file`) and revised (`new_file`) uploads before calling the API.\n- Calls `POST /api/v1/diff` with optional `playbook_id` (`auto`, `en_msa_standard`, `kr_b2b_standard`, `ja_standard_checklist`, `maritime_charterparty_rider`).\n- Large scanned contracts may return HTTP `202` with a `job_id`; the built-in Wait + Poll loop automatically retries up to 15 times without re-uploading files.",
-        "height": 230,
-        "width": 620,
+        "content": "## 1. Trigger & Input Validation\nReceives multipart POST uploads (`old_file`, `new_file`, and deal metadata), normalizes `file_a`/`file_b` aliases, validates the selected `playbook_id`, and immediately returns HTTP 400 when either document is missing.",
+        "height": 1120,
+        "width": 860,
         "color": 5
       },
       "id": "note-stage1-v2",
-      "name": "Stage 1: Intake & Async Compare",
+      "name": "Stage 1: Trigger & Input Validation",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        440,
-        -240
+        -320,
+        0
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 2: High-Risk Clause & Silent Number Triage\nCustomize `HIGH_RISK_PATTERNS` inside the **Classify High-Risk Clauses & Numeric Edits** Code node to match your legal playbook.\nBy default it flags:\n- Liability caps, indemnification, liquidated damages, and penalties\n- Auto-renewal, unilateral termination, IP assignment, non-compete, governing law\n- Silent currency, fee, percentage, payment-term, or date edits\n- Scanned OCR double-check conflicts (`scan.reread.conflicts`), preserving exact page and `bbox` coordinates",
-        "height": 240,
-        "width": 520,
-        "color": 6
+        "content": "## 2. Juntak Compare API & Async Polling\nSubmits both revisions to `POST /api/v1/diff` using your `X-API-Key` header. When scanned or multi-page files return HTTP `202` with a `job_id`, the Wait and Poll loop checks `GET /api/v1/diff` up to 15 times and handles API errors with HTTP 502.",
+        "height": 1120,
+        "width": 900,
+        "color": 4
       },
       "id": "note-stage2-v2",
-      "name": "Stage 2: Risk Classification Rules",
+      "name": "Stage 2: Juntak Compare API & Async Polling",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1100,
-        -240
+        600,
+        0
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 3: Zero-Noise Escalation & Audit Trail\n- **High-Risk (`CRITICAL` / `HIGH`):** Simultaneously alerts Slack, emails Legal Counsel with an HTML side-by-side clause table, logs to Google Sheets, and returns full escalation JSON.\n- **Routine (`LOW_RISK`):** Skips Slack/Gmail to prevent alert fatigue; appends an audit row to Google Sheets and responds with a receipt.\n- **Identical (`NONE`):** Logs a clean pass to Google Sheets and responds immediately.",
-        "height": 230,
-        "width": 560,
-        "color": 3
+        "content": "## 3. Risk Classification & Escalation\nEvaluates each diff clause, numeric/date token, playbook finding, and scanned OCR reread conflict (preserving exact page and `bbox` coordinates). Escalates `CRITICAL` or `HIGH` findings to Slack and Gmail, while routing routine wording edits quietly to Stage 4.",
+        "height": 1120,
+        "width": 920,
+        "color": 6
       },
       "id": "note-stage3-v2",
-      "name": "Stage 3: Multi-Channel Escalation",
+      "name": "Stage 3: Risk Classification & Escalation",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1660,
-        -240
+        1560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Audit Logging & Webhook Receipt\nRecords every comparison outcome (`HIGH_RISK`, `LOW_RISK`, and `IDENTICAL`) into the `Contract_Diff_Audit_Log` Google Sheet and returns a structured JSON receipt to the calling system with change counts and notified channels.",
+        "height": 1120,
+        "width": 740,
+        "color": 3
+      },
+      "id": "note-stage4-v2",
+      "name": "Stage 4: Audit Logging & Webhook Receipt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2540,
+        0
       ]
     },
     {
@@ -77,8 +93,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -220,
-        320
+        -240,
+        340
       ]
     },
     {
@@ -91,7 +107,7 @@
       "typeVersion": 2,
       "position": [
         40,
-        320
+        340
       ]
     },
     {
@@ -123,8 +139,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        280,
-        320
+        320,
+        340
       ]
     },
     {
@@ -140,8 +156,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        520,
-        580
+        320,
+        680
       ]
     },
     {
@@ -184,8 +200,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        540,
-        260
+        680,
+        340
       ],
       "onError": "continueErrorOutput"
     },
@@ -236,8 +252,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        820,
-        220
+        980,
+        340
       ]
     },
     {
@@ -250,8 +266,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        820,
-        480
+        980,
+        600
       ]
     },
     {
@@ -283,8 +299,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1060,
-        480
+        1260,
+        600
       ],
       "onError": "continueErrorOutput"
     },
@@ -301,8 +317,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1060,
-        720
+        1260,
+        820
       ]
     },
     {
@@ -314,8 +330,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1140,
-        220
+        1640,
+        340
       ]
     },
     {
@@ -346,8 +362,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1420,
-        220
+        1940,
+        340
       ]
     },
     {
@@ -368,8 +384,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1740,
-        80
+        2240,
+        260
       ]
     },
     {
@@ -387,8 +403,8 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1740,
-        240
+        2240,
+        480
       ]
     },
     {
@@ -427,8 +443,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1740,
-        400
+        2620,
+        280
       ]
     },
     {
@@ -444,8 +460,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2040,
-        240
+        2980,
+        280
       ]
     },
     {
@@ -476,8 +492,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1740,
-        620
+        2240,
+        740
       ]
     },
     {
@@ -516,7 +532,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2040,
+        2620,
         540
       ]
     },
@@ -533,7 +549,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2320,
+        2980,
         540
       ]
     },
@@ -573,8 +589,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2040,
-        740
+        2620,
+        800
       ]
     },
     {
@@ -590,8 +606,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2320,
-        740
+        2980,
+        800
       ]
     }
   ],
