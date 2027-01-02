@@ -2,35 +2,44 @@
 
 [![juntak-mcp-server MCP server](https://glama.ai/mcp/servers/juntak45/juntak-api-starter/badges/score.svg)](https://glama.ai/mcp/servers/juntak45/juntak-api-starter)
 
-Zero-dependency **MCP server** (Claude Desktop, Cursor, Windsurf), **MIT PDF BBox Citation Viewer UI kit**, and **importable n8n workflow JSON templates** for the [Juntak Labs Document API v1.2.0](https://juntaklabs.com/en/developers) — coordinate-verified **PDF, scan, HWPX, and Office parsing**, **structured JSON extraction** with 14 built-in presets and custom schemas, **deterministic math and tamper verification**, **contract and PDF revision diff** with clickable page coordinates, **PDF fake-redaction audit and permanent pixel burn-in** with SHA-256 verification headers, **multi-document binder splitting**, and **lossless HWPX/PDF form filling**.
+Coordinate-verified document parsing, structured extraction, contract revision diff, deterministic math verification, PDF fake-redaction burn-in, binder splitting, and lossless `.hwpx` / `.pdf` form filling — shipped as a zero-dependency **MCP server** (`npx -y juntak-mcp`), **5.2 KB MIT PDF BBox Viewer**, and **n8n workflow templates** for [Juntak Labs API v1.2.0](https://juntaklabs.com/en/developers).
 
 ![Clicking extracted table cells highlights exact source_bbox coordinates on the original PDF](assets/bbox-highlight-demo.gif)
 
-*Live capture from [juntaklabs.com/parse?lang=en](https://juntaklabs.com/parse?lang=en): clicking any extracted table cell jumps to its exact coordinate on the original PDF.*
+*Live capture from [juntaklabs.com/parse?lang=en](https://juntaklabs.com/parse?lang=en) (no login required): click any extracted table cell to jump straight to its exact coordinate on the original PDF.*
 
 ---
 
-## What Is Included
+## Benchmarks & East Asia Head-to-Head Results
 
-### 1. Zero-Dependency MCP Server (`mcp-server/` + root `Dockerfile`)
-Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes **12 tools** over stdio JSON-RPC (`juntak-mcp@1.2.1`):
+| Benchmark / Real Document | Juntak Labs | Reference / Comparison | Build |
+| --- | --- | --- | --- |
+| **RD-TableBench** (1,000 scanned tables, official grader) | **91.47%** Cloud HA / **85.90%** Offline `$0` (CJK **92.20%**) | Reducto `90.24%` / Azure `82.69%`, AWS `80.90%`, Google `64.61%` | Next (Release G) |
+| **ParseBench v2** (4,317 tasks, official grader) | **89.15%** overall (**91.61%** charts) | Reducto `88.56%` / Claude Opus charts `74.2%`, Gemini `68.2%` | Next (Release G) |
+| **olmOCR-bench** (1,403 PDFs, official grader) | **83.3%** | `olmOCR-2` `82.4%` | Next (Release G) |
+| **DP-Bench** (200 pages, tables & reading order) | **TEDS 98.69%**, NID **97.70%** (local standard `98.38%`) | ~71% of mixed pages resolved locally at `$0` external API | **Live (Release F)** |
+| **Japan e-Gov vertical Labor Standards Act** | **0.35s** median, **100%** statutory text + coordinates | Reducto `r-1`: `3.76s`, silently dropped 11 chars & shifted Art. 32-3 | **Live (Release F)** |
+| **Korea 4-page financial statement & `.hwpx`** | **0.84s** (`144/144` cell bboxes); lossless `.hwpx` `/fill` | Reducto `r-1`: `1.45s`; major US APIs reject `.hwpx` (`HTTP 415`) | **Live (Release F)** |
+| **Taiwan bilingual customs import form** | **2.65s** round-trip, 31 items + **157** cell coordinates | Leading US APIs collapsed cells or returned `0` coordinates | **Live (Release F)** |
+| **Scanned binder split, fax extract & math check** | 15p split **6/6** in **6.2s** (50p in 21.8s); fax **21/21** in **4.3 to 6.2s** | `/api/v1/verify`: `0` false positives on 454 public files (`96%` catch) | **Live (Release F)** |
 
-- `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, structured tables, cell-level `source_bbox` coordinates, and `quality_summary`
-- `juntak_extract_tables_excel` (`POST /api/v1/tables`): Convert bank statements, invoices, and merged tables directly into a multi-sheet `.xlsx` file or JSON
-- `juntak_list_extract_presets` (`GET /api/v1/extract/presets`): List built-in extraction presets and JSON Schemas (no API key required)
-- `juntak_extract_structured` (`POST /api/v1/extract`): Extract validated JSON fields using a preset and/or custom JSON Schema with field-level source citations
-- `juntak_verify_document` (`POST /api/v1/verify`): Run deterministic arithmetic cross-checks, balance checks, and fake-redaction or tamper screening
-- `juntak_compare_documents` (`POST /api/v1/diff`): Compare two contract, invoice, or policy revisions (PDF, DOCX, HWPX) with automatic async 202 polling to isolate changed amounts, dates, and clauses
-- `juntak_audit_redaction` (`POST /api/v1/redact/audit`): Detect hidden selectable text underneath fake black boxes and leaked PDF metadata
-- `juntak_redact_pii` (`POST /api/v1/redact`): Scan or permanently burn-in redact PII with SHA-256 verification headers
-- `juntak_split_binder` (`POST /api/v1/split`): Split a multi-document PDF binder (up to 50 pages) into classified segments with optional base64 PDF slices
-- `juntak_inspect_form` (`POST /api/v1/fill/inspect`): Inspect fillable fields, table cells, and checkboxes in `.hwpx` or `.pdf` templates
-- `juntak_fill_form` (`POST /api/v1/fill`): Fill `.hwpx` or `.pdf` templates without breaking layout, writing the output file or returning JSON with `X-Fill-Report`
-- `juntak_get_usage` (`GET /api/v1/usage`): Check monthly free or paid quota
+*Transparency note: `Live (Release F)` rows are running on `juntaklabs.com` today; `Next (Release G)` rows are evaluated with official graders on upcoming release candidates not yet deployed to production. High-accuracy modes selectively escalate hard pages to cloud VLMs; Release G offline mode runs a 1.43 GB open-weight model locally with zero external API calls.*
 
-For large files over 10 MB (up to 50 MB), the REST API also exposes presigned async uploads (`POST /api/v1/uploads` and `POST /api/v1/jobs`) documented in [`openapi.json`](https://juntaklabs.com/openapi.json).
+---
 
-Add to Claude Desktop, Cursor, or Windsurf in one line via npm (`npx -y juntak-mcp`):
+## 30-Second Quick Start (1,000 Free Requests/Month, No Card)
+
+### 1. Get a free API key in one command (or via [web form](https://juntaklabs.com/en/developers#api-key))
+
+```bash
+curl -X POST https://juntaklabs.com/api/v1/keys \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@company.com"}'
+```
+
+Machine-readable auth and key setup guide for coding agents: [juntaklabs.com/auth.md](https://juntaklabs.com/auth.md)
+
+### 2. Add 12 document tools to Claude Desktop, Cursor, or Windsurf
 
 ```json
 {
@@ -45,6 +54,32 @@ Add to Claude Desktop, Cursor, or Windsurf in one line via npm (`npx -y juntak-m
   }
 }
 ```
+
+### Or try immediately without an API key
+- **No-login browser playground:** [juntaklabs.com/parse?lang=en](https://juntaklabs.com/parse?lang=en) (upload your own PDF, scan, or `.hwpx`)
+- **Offline MIT BBox Viewer (`ui-kit/`):** `python -m http.server 8000 --bind 127.0.0.1 --directory ui-kit` -> open `http://127.0.0.1:8000/demo/`
+
+---
+
+## What Is Included
+
+### 1. Zero-Dependency MCP Server (`mcp-server/` + root `Dockerfile`)
+Requires **Node.js 18+** (`npm install` not needed) or runs directly via the included `Dockerfile`. Exposes **12 tools** over stdio JSON-RPC (`npx -y juntak-mcp`):
+
+- `juntak_parse_document` (`POST /api/v1/parse`): Parse PDF, HWPX, DOCX, XLSX, or scanned images into Markdown, structured tables, cell-level `source_bbox` coordinates, and `quality_summary`
+- `juntak_extract_tables_excel` (`POST /api/v1/tables`): Convert bank statements, invoices, and merged tables directly into a multi-sheet `.xlsx` file or JSON
+- `juntak_list_extract_presets` (`GET /api/v1/extract/presets`): List built-in extraction presets and JSON Schemas (no API key required)
+- `juntak_extract_structured` (`POST /api/v1/extract`): Extract validated JSON fields using a preset and/or custom JSON Schema with field-level source citations
+- `juntak_verify_document` (`POST /api/v1/verify`): Run deterministic arithmetic cross-checks, balance checks, and fake-redaction or tamper screening
+- `juntak_compare_documents` (`POST /api/v1/diff`): Compare two contract, invoice, or policy revisions (PDF, DOCX, HWPX) with automatic async 202 polling to isolate changed amounts, dates, and clauses
+- `juntak_audit_redaction` (`POST /api/v1/redact/audit`): Detect hidden selectable text underneath fake black boxes and leaked PDF metadata
+- `juntak_redact_pii` (`POST /api/v1/redact`): Scan or permanently burn-in redact PII with SHA-256 verification headers
+- `juntak_split_binder` (`POST /api/v1/split`): Split a multi-document PDF binder (up to 50 pages) into classified segments with optional base64 PDF slices
+- `juntak_inspect_form` (`POST /api/v1/fill/inspect`): Inspect fillable fields, table cells, and checkboxes in `.hwpx` or `.pdf` templates
+- `juntak_fill_form` (`POST /api/v1/fill`): Fill `.hwpx` or `.pdf` templates without breaking layout, writing the output file or returning JSON with `X-Fill-Report`
+- `juntak_get_usage` (`GET /api/v1/usage`): Check monthly free or paid quota
+
+For large files over 4 MB (up to 50 MB), the REST API also exposes presigned async uploads (`POST /api/v1/uploads` and `POST /api/v1/jobs`) documented in [`openapi.json`](https://juntaklabs.com/openapi.json).
 
 Run the included self-test:
 ```bash
@@ -76,18 +111,6 @@ Click an extracted cell to jump to its exact box on the page, or select a box to
 Run `python -m http.server 8000 --bind 127.0.0.1 --directory ui-kit` and open the [offline sea waybill demo](http://127.0.0.1:8000/demo/). No key or build step required.
 
 ---
-
-## Free Test API Key (1,000 Requests/Month, No Card)
-
-Generate an instant free key at [juntaklabs.com/en/developers#api-key](https://juntaklabs.com/en/developers#api-key) or via cURL:
-
-```bash
-curl -X POST https://juntaklabs.com/api/v1/keys \
-  -H "Content-Type: application/json" \
-  -d '{"email":"dev@company.com"}'
-```
-
-Machine-readable auth and key setup guide for coding agents: [juntaklabs.com/auth.md](https://juntaklabs.com/auth.md)
 
 ## No-Login Browser Tools & Specs
 
